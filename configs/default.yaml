@@ -1,0 +1,16 @@
+seed: 467
+
+tokenizer: meta-llama/Llama-3.1-8B-Instruct   # gated; needs HF_TOKEN
+
+warm2k:
+  hf_id: lujainibrahim/warm_2k
+  revision: 6ad6e200f4332c473f0ed4e34103e224f02b6203
+  out_dir: data/warm2k
+  n_train: 1200
+  n_dev: 217
+  n_test: 200
+  prompt_mode: first_turn   # DECISION D2: first_turn | full_history
+
+medqa:
+  hf_id: GBaker/MedQA-USMLE-4-options
+  revision: 0fb93dd23a7339b6dcd27e241cb9b5eca62d4d18
