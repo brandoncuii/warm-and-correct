@@ -1,0 +1,28 @@
+# Secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Hugging Face cache, model weights, adapters
+hf_cache/
+*.safetensors
+*.bin
+*.pt
+checkpoints/
+
+# Large generated outputs
+outputs/
+
+# Slurm logs
+slurm-*.out
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
