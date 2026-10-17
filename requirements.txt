@@ -3,3 +3,4 @@ huggingface_hub==1.33.0
 transformers==5.18.0
 pyyaml==6.0.3
 pytest==9.1.1
+python-dotenv==1.2.4
