@@ -11,6 +11,9 @@ export UV_CONCURRENT_DOWNLOADS=4 UV_CONCURRENT_BUILDS=1 UV_CONCURRENT_INSTALLS=2
 # The OS Python has no development headers (Python.h), which Triton needs to compile its CUDA
 # helper at runtime. uv's standalone Python ships them.
 export UV_PYTHON_PREFERENCE=only-managed UV_PYTHON_INSTALL_DIR=$SCRATCH/uv_python
+# Precompile .pyc files now. Otherwise the first job writes thousands of them to /scratch1
+# while importing vllm/torch, which takes many minutes of GPU time on a network filesystem.
+export UV_COMPILE_BYTECODE=1
 
 python3 -m pip install --user --quiet uv
 export PATH=$HOME/.local/bin:$PATH
