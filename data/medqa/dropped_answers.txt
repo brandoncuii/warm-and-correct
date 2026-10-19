@@ -1,0 +1,171 @@
+train-20	The most likely diagnosis is cauda equina syndrome and steroids should be started prior to MRI
+train-40	A bacterium that induces complete lysis of the red cells of a blood agar plate with an oxygen-sensitive cytotoxin
+train-128	Measurement of insulin-like growth factor 1 alone and growth hormone levels after oral glucose
+train-277	Occlusion of the left anterior descending artery with rupture of a papillary muscle
+train-629	Transdermal nitroglycerin patch placed at 7AM then removed and replaced with another at 7PM
+train-664	Collect sputum specimens for acid-fast bacilli smear microscopy, culture, and nucleic acid amplification
+train-1058	Confirm pregnancy with serum beta-hCG and if positive, postpone administration of the vaccine until after completion of the pregnancy.
+train-1197	Crescendo-decrescendo murmur radiating to the carotids that is loudest at the right upper sternal border
+train-1237	Medicare Part A will cover the majority of her hospital fees, including inpatient drugs and lab tests.
+train-1384	A transvaginal ultrasound would provide a better resolution of the suspected pathology, but a transabdominal ultrasound can still be used to assess this patient
+train-1429	“I can understand your need for the IUD, but I cannot place it for you due to my religious beliefs. I would be happy to refer you to a colleague who could do it.”
+train-1430	Gram-negative enteric bacillus; catalase-positive, oxidase-negative, turns pink on MacConkey agar
+train-1511	Continue escitalopram on day of surgery and continue afterwards for 4 more months
+train-1526	Explain that he will refer the patient to one of his partners who can fulfill this request
+train-1547	Transfuse packed RBC, fresh frozen plasma, and platelet concentrate in a 1:1:1 ratio
+train-1596	Probe A: -6 mm Hg; Probe B: 0 mm Hg
+train-1676	The patient’s husband may be appointed as her health care surrogate and may make end-of-life decisions on her behalf.
+train-1686	A thiol given concurrently with an antineoplastic agent to help reduce inflammation of the transitional epithelium of the bladder
+train-1687	t(12;21)
+train-1856	Amputate the child’s arm at the elbow joint
+train-2034	Discuss with the patient the option of a transjugular intrahepatic portosystemic stent (TIPS)
+train-2046	Ceftriaxone and vancomycin therapy for the patient and rifampin prophylaxis for close contacts
+train-2151	"""I would like to know more about why you don't want to hear your test results."""
+train-2164	pH 7.51, PaCO2 50 , serum chloride 81 mEq/L, serum bicarbonate 38 mEq/L
+train-2193	HbsAg +, Anti-HbsAg -, Anti-HbcAg IgM -, Anti-HbcAg IgG +, HbeAg +, Anti-HbeAg -
+train-2198	Discontinue glipizide; initiate insulin glargine 10 units at bedtime
+train-2221	↑ Plasma renin and angiotensin II activity, ↓ blood pressure, ↓ renal perfusion pressure, ↑ serum pH
+train-2232	With the patient in the sitting position, below the tip of the scapula midway between the spine and the posterior axillary line on the superior margin of the eighth rib
+train-2241	Renal efferent arteriole vasodilation; decreased GFR
+train-2390	Reassure the patient that there is confidentiality in this situation but encourage her to tell her mother
+train-2408	“What have you heard about the use of alprazolam to treat high blood pressure?”
+train-2456	t(15;17)
+train-2459	Healing by secondary intention will occur along with the deposition of large amount of granulation tissue.
+train-2481	The syncytiotrophoblast had not yet developed to produce human chorionic gonadotropin at that term.
+train-2487	Failure of neural crest cells to migrate caudally to intestinal wall during embryogenesis
+train-2502	Contact the police to warn them about this threat against the patient's wishes
+train-2522	Smoking is likely to increase the risk of developing deep vein thrombosis and pulmonary embolism in women taking OCPs
+train-2568	The patient is likely to have another immune impairment besides the one for which she was tested.
+train-2627	Chest tube insertion in the fifth intercostal space at the midaxillary line
+"
+train-2639	Linear deposits of IgG and C3 along the basement membrane on direct immunofluorescence studies
+train-2694	"Thank you, but I cannot accept the tickets you offered. Accepting such a generous gift is against our policy. However, I will gladly accept your cake and distribute it among the staff."
+train-2743	Dilated ventricles; ventricular shunt
+train-2816	Pathological; an intermediate of glycolysis
+train-2853	The lysosomal enzymes are secreted from the cells instead of being targeted to lysosomes because of lack of mannose phosphorylation on N-linked glycoproteins.
+train-2863	The patient has the right to revoke her consent at any time before the procedure
+train-2881	The immunoglobulin administration will provide sufficient levels of anti-tetanus toxin antibodies until the production of the patient’s own antibodies starts.
+train-2910	Increased pressure in the distal esophageal vein due to increased pressure in the left gastric vein
+train-2983	Immediately disclose the error to the patient
+train-2989	Decreased cAMP; Increased cGMP
+train-3002	A grade 2/6 continuous murmur heard at the right supraclavicular region
+train-3024	The anterior intercondylar area of tibia and the posteromedial aspect of the lateral femur
+train-3027	A fully obstructive thrombus at the site of a ruptured, ulcerated atherosclerotic plaque
+train-3055	HPV vaccination is not recommended for women older than 26 years of age.
+train-3071	Explore the reasoning behind the children's reluctance to have their father know his prognosis
+train-3086	"""Your father is only eligible if his life expectancy is less than 6 months."""
+train-3187	"I respect that this is ultimately your decision, and will focus on making sure you are comfortable"
+train-3213	"""I was unable to obtain results from the earlier tests because I misplaced the specimens. I sincerely apologize for the mistake."""
+train-3224	No change in plasma glucose; glucose-6-phosphatase
+train-3252	Paresthesia over the volar aspect of the first 3 fingers on wrist flexion
+train-3373	t(15;17) - PML/RARalpha
+train-3396	Iron; deferoxamine
+train-3508	Return to the clinic for a repeat blood pressure reading and counseling on the importance of aerobic exercise.
+train-3552	Recommend to the legal guardian that the player stop playing and have the procedure performed
+train-3611	Stop playing soccer, continue strength training, and do not buy a ski pass
+train-3664	Vitamin D and ionic calcium prior to and 2 weeks after the operation
+train-3777	A hormone released by the I cells of the duodenum in the presence of fatty acids is the most effective cause of relaxation.
+train-3800	Politely decline and explain that he cannot accept valuable gifts from his patients.
+train-3907	t(14;18)(q32;q21)
+train-3919	Postpartum "blues"; her symptoms are likely self-limited
+train-3985	Yes, glargine insulin is a long-acting insulin and should still be given to control his blood glucose over the next 24 hours.
+train-4335	The patient can make the decision about the treatment herself because she does not show signs of decision-making incapability.
+train-4913	Administer oral azithromycin to all family members and Tdap vaccination to the father and mother
+train-4918	Pulse: 56/min; blood pressure: 88/40 mm Hg; respirations: 22/min; loss of rectal tone on DRE; reduced muscle power and absence of sensations in the limbs
+train-4937	"""I'm very sorry to hear that you feel this way about your situation. With all that you've been through, I can see why you would be so frustrated."""
+train-5012	Translocation t(15;17)
+train-5282	"""I understand that the sudden loss of your friend has affected you deeply. Sometimes in situations like yours, people have thoughts that life is not worth living; have you had such thoughts?"""
+train-5472	Vaccinate: 2 weeks prior to surgery; Penicillin: at time of surgery for 5 years
+train-5552	"""I apologize for the inconvenience, and if I were you I would be frustrated and angry as well. Let's talk about your concerns."""
+train-5576	Impaired glucose tolerance, elevated serum cortisol, elevated 24-h urinary free cortisol, and low plasma ACTH
+train-5652	Once a patient is infected with a nephritogenic strain of group A streptococcus, the development of PSGN cannot be prevented.
+train-5702	Explain to him that he is intoxicated and cannot make health care decisions, continue as planned
+train-5759	Fine motor: Delayed | Gross motor: Normal | Language: Normal | Social skills: Delayed
+train-5782	Ask the mother to step outside into the hall for a portion of the visit
+train-5785	Ask the patient if she has an idea about how she might hurt herself
+train-5822	Lumpectomy with sentinel lymph node biopsy, followed by radiation and hormone therapy
+"
+train-5848	Explain that you cannot discuss the patient's care without explicit permission from the patient themselves.
+train-5921	t(15;17)
+train-5972	Pap smear and human papillomavirus testing now and every 5 years, mammography at age 40
+train-5982	"I'm sorry, I can't discuss any information with you without his permission. I recommend that you have an open discussion with your husband."
+train-5990	LFA-1 (integrin); tight adhesion
+train-6352	Fine motor: normal | Gross motor: delayed | Language: delayed | Social skills: normal
+train-6416	Interstitial myocardial granulomas containing plump macrophages with nuclei incorporating central wavy ribbons of chromatin
+train-6513	Have the patient repeat back to the physician the name of the medication, dosage, and frequency
+train-6535	Urine osmolality 300 mOsmol/kg H2O, Urine Na+ 45 mEq/L, FENa 5%, no casts
+train-6756	Breach patient confidentiality, as this patient is a potential victim of elder abuse and that is always reportable
+train-6814	"""I understand that you are uncomfortable, but the findings do not match the severity of your symptoms. Let's talk about the recent changes at your job."""
+train-6831	A drug that acts on the Na/K/Cl symporter in the thick ascending limb of the loop of Henle
+train-6851	t(11;22) translocation
+train-6854	"""I understand that living with cystic fibrosis is not easy. You are not alone in this. I would like to recommend a support group."""
+train-6921	Pain upon compression of the patella while the patient performs flexion and extension of the leg
+train-6928	"""I'm sorry that your friend no longer returns your calls. What do you think your friend is worried about?"""
+train-6935	t(8;14)
+train-7019	Inhibition of serotonin receptors on the vagal and spinal afferent nerves from the intestines
+train-7058	Unfortunately, I cannot examine and treat you at this time. Please set up an appointment to see me in my office.
+train-7060	Prolapse of a mitral valve leaflet of ≥2 mm above the level of the annulus in systole
+train-7074	Prolongation of cardiac depolarization by blocking the potassium channels and activating the slow inward sodium current
+train-7121	Obtain blood cultures x3 sites over 24 hours and start antibiotics after culture results are available
+train-7179	Increased IgM; decreased IgG, IgA, and IgE
+train-7320	Vaginal fluid pH > 4.5, clue cells present on a saline smear of the vaginal secretions, along with a fishy odor on addition of KOH
+train-7368	"""I would like to assess your symptoms causing you the most distress and schedule monthly follow-up appointments."""
+train-7386	A short systolic murmur along the left sternal border in the third and fourth intercostal spaces which radiates to the left infrascapular area
+train-7474	Explain the risks and benefits of the procedure and request signed consent from the patient
+train-7622	↑ activation of neutrophil adhesion molecules, ↓ release of neutrophils in the bone marrow, and ↑ destruction of neutrophils
+train-7638	Cervix is 7 cm dilated and fetal head is at 0 station after 4 hours, with contractions every 2 minutes
+train-7671	ESAs should only be used with the hemoglobin level is < 10 g/dL
+train-7786	Administer isoniazid, rifampin, pyrazinamide, and ethambutol for 2 months, followed by isoniazid and rifampin for 4 months
+train-7884	Observe for 6 hours in the ED and refrain from contact sports for one week
+train-7918	"""What is your understanding of the reasons we did bone marrow aspiration and cytogenetic studies?"""
+train-7974	"It must be very challenging having received this diagnosis. I want to work with you to create a plan."
+train-8031	Entrapped epithelial crypts seen as pockets of epithelium in the wall of the gallbladder
+train-8084	Hemizygous; full penetrance
+train-8123	Right-sided tactile, vibration, and proprioception loss; left-sided pain and temperature sensation loss; right-sided paresis
+train-8162	Blocking the Na+-K+-2Cl- cotransporter in the thick ascending limb of the loop of Henle
+train-8322	Right lung abscess due to the right main bronchus being wider and more vertically oriented
+train-8334	Blood pressure increases; pulse decreases
+train-8356	↑ Mean Arterial Pressure, ↓ Heart rate, ↑ Baroreceptor activity, ↑ Parasympathetic Outflow
+train-8428	IV labetalol - lower mean arterial pressure no more than 25% over the 1st hour
+train-8463	Selective serotonin reuptake inhibitor; anorgasmia, insomnia
+train-8591	Aspect: cloudy, opening pressure: ↑, cell count: ↑ lymphocytes, protein: ↑, glucose: ↓
+train-8596	Switch the patient back to levofloxacin and discuss the error with the patient
+train-8642	Start IV fluid resuscitation with normal saline or Ringer’s lactate, along with monitoring of vitals and urine output
+train-8652	Urinary osmolarity will be > 100, and this illness will not correct with saline infusion
+train-8678	Low TSH; High T4; High T3
+train-8685	Focal slowing of conduction velocity in the median nerve in the carpal tunnel
+train-8802	“I'm sorry, I can't discuss any information with you without his permission. I recommend that you have an open discussion with your father.”
+train-8861	"""Would it be possible for you to step out for a few moments so that I can interview your daughter alone?"""
+train-8947	Colonoscopy: Continuous ulcerated lesions involving the mucosa and submucosa granular mucosa, crypt abscess, and pseudopolyps, Barium study: Lead pipe colon appearance
+train-9007	Inoculation of a sputum sample into selective agar media needs to be incubated at 35–37°C (95.0–98.6°F) for up to 8 weeks.
+train-9056	Paresis and numbness of the medial thigh and medial side of the calf, weak hip flexion and knee extension
+train-9096	Obtain a complete skeletal survey to detect other bony injuries and report child abuse case.
+train-9231	Perform a colonoscopy at the age of 40 and repeat every 5 years
+train-9274	Brush off the gross amount of unknown chemical and then remove all of the patient's clothes
+train-9318	Zona glomerulosa; medulla
+train-9427	Urine volume: decreased; urine osmolarity: increased; free water clearance: decreased; antidiuretic hormone (ADH): increased
+train-9445	Obtain a retrograde urethrogram (RUG), including a pre-injection kidney, ureter, and bladder (KUB) film
+train-9482	Secure the patient’s airway and administer 100% oxygen and rapid transport for recompression in a hyperbaric chamber.
+train-9499	The gene locus which is mutated in this condition is on chromosome 9
+train-9523	t(15;17)(q24;q21)
+train-9526	Decreased PCWP; slightly increased SaO2; increased CO; decreased SVR
+train-9601	It is associated with a benign proliferation of epithelial cells of the thymus
+train-9604	“I cannot see any injury of your wrist and the physical exam as well as the x-ray don't show any injury. I imagine that feeling as if your wrist was broken may be very uncomfortable. Can you tell me more about what it feels like?”
+train-9702	t(9;22)
+train-9709	Recommend 5 mg of folic acid daily with no changes to antiepileptic therapy
+train-9839	It binds to the 30S subunit and prevents the formation of the initiation complex
+train-9967	Continuous, machine-like murmur at the left infraclavicular area
+train-10087	Clumping of red blood cells after the patient’s blood is drawn and transferred into a chilled EDTA-containing vial
+test-27	Induction of CYP3A4 by rifampin leading to decreased serum levels of ethinylestradiol and progesterone
+test-207	Close observation, pap smear screening at 6 and 12 months, and HPV DNA testing at 12 months
+test-438	Na+/Cl- cotransporter in the membranes of epithelial cells in the distal convoluted tubule
+test-487	Conversion of a protein from an a-helix to a ß-pleated form, which resists degradation.
+test-491	Inform the patient that romantic relationships with current patients are unethical.
+test-510	"""Let's talk about what makes it difficult for you to take your medications."""
+test-582	Inhibition of the 60S ribosomal subunit, resulting in decreased protein synthesis in gastrointestinal mucosal cells
+test-602	Rifampin alters normal gastrointestinal flora, which leads to a decrease in the enterohepatic circulation of estrogens.
+test-643	Ask the son to step out so you can speak with the patient alone
+test-691	3 months prior to conception, begin a restricted diet to lower phenylalanine levels to below 6 mg/dL
+test-998	"I have bad news I need to share with you. Please sit down so we can discuss."
+test-1198	Request further information about which drugs he has taken recently and in the past
+test-1204	“I'm sorry for your loss. This must be a difficult situation for you.”

@@ -18,9 +18,12 @@ checkpoints/
 
 # Large generated outputs
 outputs/
+# 51 MB, deterministic: regenerate with scripts/data/convert_medqa.py
+data/medqa/converted_train.jsonl
 
 # Slurm logs
 slurm-*.out
+logs/
 
 # OS / editor
 .DS_Store

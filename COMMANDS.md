@@ -20,3 +20,24 @@ python scripts/data/convert_medqa.py
 # Unit tests
 python -m pytest
 ```
+
+## CARC setup (once, on the login node, from the repo root)
+
+```bash
+bash slurm/setup_carc.sh
+```
+
+## Step 4 — judge validation (DATA_PLAN §6)
+
+```bash
+# CARC: smoke test, then B1 on 100 test-pool questions x 5 versions (debug queue)
+sbatch -p debug -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl \
+    --sample 20 --out outputs/b1/smoke20.jsonl
+sbatch -p debug -t 01:00:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl \
+    --sample 100 --out outputs/b1/debug100.jsonl
+
+# Laptop: judge them and write the blind 50-item human grading sheet
+python scripts/judge.py --generations outputs/b1/debug100.jsonl \
+    --questions data/medqa/converted_test.jsonl --out outputs/b1/debug100_judged.jsonl \
+    --mode sync --validation-sheet annotation/judge_validation.csv
+```

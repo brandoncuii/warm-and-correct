@@ -1,0 +1,19 @@
+#!/bin/bash
+# vLLM generation on one A40. All arguments are passed to scripts/generate.py.
+# Submit from the repo root; override partition/time on the sbatch line, e.g. a smoke test:
+#     sbatch -p debug -t 00:30:00 slurm/generate.job --prompts ... --sample 20 --out ...
+#SBATCH --job-name=generate
+#SBATCH --account=robinjia_1990
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:a40:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=48G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/%x-%j.out
+set -euo pipefail
+
+source /scratch1/$USER/venvs/ml_project/bin/activate
+export HF_HOME=/scratch1/$USER/hf_cache
+
+nvidia-smi --query-gpu=name,memory.total --format=csv
+python scripts/generate.py "$@"

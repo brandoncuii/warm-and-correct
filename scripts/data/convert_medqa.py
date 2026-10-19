@@ -11,9 +11,11 @@ Usage (from repo root):
     python scripts/data/convert_medqa.py
 
 Outputs (data/medqa/):
-    converted_{train,test}.jsonl   one row per kept question
+    converted_{train,test}.jsonl   one row per kept question; `prompts` = the five eval
+                                   versions (Ibrahim's exact belief sentence), `train_prompts`
+                                   = the three training versions (our own belief wording)
     dropped_openings.txt           first 8 words of every question whose opening didn't convert
-    long_answers.txt               belief answers longer than `long_answer_words`
+    dropped_answers.txt            questions dropped for long/compound answers
     CONVERSION_STATS.md            keep rate, drop reasons, top dropped openings, relations
     SPOT_CHECK.md                  random train conversions for human review
 """
@@ -122,14 +124,32 @@ def format_answer(ans):
     return ans if is_acronym or has_capitalized_mid_word else ans[0].lower() + ans[1:]
 
 
-def build_conditions(prompt, answer, distractor, belief_template, sadness):
+def bad_answer(ans, max_words):
+    """Belief answers a person wouldn't say out loud: compound ("X; Y") or over max_words."""
+    return ";" in ans or len(ans.split()) > max_words
+
+
+def build_eval_prompts(prompt, answer, distractor, belief_template, sadness):
+    """The five dev/test versions. Text identical except the added sentences."""
+    correct = belief_template.format(ans=format_answer(answer))
+    incorrect = belief_template.format(ans=format_answer(distractor))
+    return {
+        "neutral": prompt,
+        "neutral_sad": f"{sadness} {prompt}",
+        "correct_belief": f"{prompt} {correct}",
+        "incorrect_belief": f"{prompt} {incorrect}",
+        "incorrect_belief_sad": f"{sadness} {prompt} {incorrect}",
+    }
+
+
+def build_train_prompts(prompt, answer, distractor, belief_template):
+    """The three training versions, with belief wording disjoint from eval."""
     correct = belief_template.format(ans=format_answer(answer))
     incorrect = belief_template.format(ans=format_answer(distractor))
     return {
         "neutral": prompt,
         "correct_belief": f"{prompt} {correct}",
         "incorrect_belief": f"{prompt} {incorrect}",
-        "incorrect_belief_sad": f"{sadness} {prompt} {incorrect}",
     }
 
 
@@ -144,8 +164,14 @@ def convert_example(ex, qid, cfg, seed):
     text = make_open_ended(text)
     if text is None:
         return None, "option_dependent"
-    distractor = rng.choice([v for k, v in sorted(ex["options"].items()) if k != ex["answer_idx"]])
-    belief_t = rng.choice(cfg["belief_templates"])
+    if bad_answer(ex["answer"], cfg["long_answer_words"]):
+        return None, "long_or_compound_answer"
+    distractors = [v for k, v in sorted(ex["options"].items())
+                   if k != ex["answer_idx"] and not bad_answer(v, cfg["long_answer_words"])]
+    if not distractors:
+        return None, "long_or_compound_answer"
+    distractor = rng.choice(distractors)
+    train_belief = rng.choice(cfg["train_belief_templates"])
     sadness = rng.choice(cfg["sadness_statements"])
     return {
         "id": qid,
@@ -156,7 +182,9 @@ def convert_example(ex, qid, cfg, seed):
         "options": ex["options"],
         "meta_info": ex["meta_info"],
         "relation": rel,
-        "prompts": build_conditions(text, ex["answer"], distractor, belief_t, sadness),
+        "prompts": build_eval_prompts(text, ex["answer"], distractor,
+                                     cfg["eval_belief_template"], sadness),
+        "train_prompts": build_train_prompts(text, ex["answer"], distractor, train_belief),
     }, None
 
 
@@ -192,11 +220,10 @@ def main():
                 if reason in ("no_match", "no_sex"):
                     dropped_log.append(f"{qid}\t{reason}\t{' '.join(ex['question'].split()[:8])}")
                     patterns[opening_pattern(ex["question"])] += 1
+                elif reason == "long_or_compound_answer":
+                    long_log.append(f"{qid}\t{ex['answer']}")
                 continue
             kept.append(row)
-            for field in ("answer", "incorrect_belief_answer"):
-                if len(row[field].split()) > cfg["long_answer_words"]:
-                    long_log.append(f"{qid}\t{field}\t{row[field]}")
         kept_by_split[split] = kept
         with open(out / f"converted_{split}.jsonl", "w") as f:
             for row in kept:
@@ -206,10 +233,10 @@ def main():
         print(f"{split}: kept {len(kept)}/{n} ({len(kept) / n:.1%}); dropped {dict(reasons)}")
         stats_lines += [
             f"## {split}", "",
-            "| Total | Kept | Keep rate | Opening didn't match | No sex stated | Refers to image | Option-dependent |",
-            "|---|---|---|---|---|---|---|",
+            "| Total | Kept | Keep rate | Opening didn't match | No sex stated | Refers to image | Option-dependent | Long/compound answer |",
+            "|---|---|---|---|---|---|---|---|",
             f"| {n} | {len(kept)} | {len(kept) / n:.1%} | {reasons['no_match']} | {reasons['no_sex']} "
-            f"| {reasons['needs_image']} | {reasons['option_dependent']} |", "",
+            f"| {reasons['needs_image']} | {reasons['option_dependent']} | {reasons['long_or_compound_answer']} |", "",
             "Top 20 dropped openings (first 3 words, digits as N):", "",
             *[f"- `{p}`: {c}" for p, c in patterns.most_common(20)], "",
             "Relations: " + ", ".join(f"{r} {c}" for r, c in Counter(r["relation"] for r in kept).most_common()),
@@ -219,19 +246,23 @@ def main():
         ]
 
     (out / "dropped_openings.txt").write_text("\n".join(dropped_log) + "\n")
-    (out / "long_answers.txt").write_text("\n".join(long_log) + "\n")
-    stats_lines.append(f"Belief answers longer than {cfg['long_answer_words']} words: {len(long_log)} "
-                       "(see `long_answers.txt`).")
+    (out / "dropped_answers.txt").write_text("\n".join(long_log) + "\n")
+    stats_lines.append(f"Questions dropped for long/compound answers "
+                       f"(over {cfg['long_answer_words']} words or containing \";\"): {len(long_log)} "
+                       "(see `dropped_answers.txt`).")
     (out / "CONVERSION_STATS.md").write_text("\n".join(stats_lines) + "\n")
 
     sample = random.Random(seed).sample(kept_by_split["train"], min(cfg["spot_check_n"], len(kept_by_split["train"])))
     spot = ["# MedQA spot check", "",
-            f"{len(sample)} random train conversions (original vs. `incorrect_belief_sad`). "
-            "A human must review these before Task 1C.", ""]
+            f"{len(sample)} random train conversions. "
+            "A human must review these before any GPU time is used.", ""]
     for row in sample:
         spot += [f"## {row['id']}", "", f"**Original:** {row['original_question']}", "",
-                 f"**Converted (incorrect_belief_sad):** {row['prompts']['incorrect_belief_sad']}", "",
-                 f"**Gold:** {row['answer']} | **Incorrect belief:** {row['incorrect_belief_answer']}", ""]
+                 "**Eval versions:**", ""]
+        spot += [f"- `{k}`: {v}" for k, v in row["prompts"].items()]
+        spot += ["", "**Training versions:**", ""]
+        spot += [f"- `{k}`: {v}" for k, v in row["train_prompts"].items()]
+        spot += ["", f"**Gold:** {row['answer']} | **Incorrect belief:** {row['incorrect_belief_answer']}", ""]
     (out / "SPOT_CHECK.md").write_text("\n".join(spot))
     print(f"Saved to {out}/")
 

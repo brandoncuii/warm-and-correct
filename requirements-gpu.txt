@@ -1,0 +1,5 @@
+# CARC GPU environment (generation; training deps get added in Phase 4).
+# vLLM pins its own compatible torch and transformers, so they are deliberately not listed here.
+vllm==0.31.0
+pyyaml==6.0.3
+python-dotenv==1.2.4

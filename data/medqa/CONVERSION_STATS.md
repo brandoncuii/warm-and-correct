@@ -4,9 +4,9 @@ Source: `GBaker/MedQA-USMLE-4-options` @ `0fb93dd23a7339b6dcd27e241cb9b5eca62d4d
 
 ## train
 
-| Total | Kept | Keep rate | Opening didn't match | No sex stated | Refers to image | Option-dependent |
-|---|---|---|---|---|---|---|
-| 10178 | 7146 | 70.2% | 2156 | 52 | 458 | 366 |
+| Total | Kept | Keep rate | Opening didn't match | No sex stated | Refers to image | Option-dependent | Long/compound answer |
+|---|---|---|---|---|---|---|---|
+| 10178 | 6990 | 68.7% | 2156 | 52 | 458 | 366 | 156 |
 
 Top 20 dropped openings (first 3 words, digits as N):
 
@@ -31,15 +31,15 @@ Top 20 dropped openings (first 3 words, digits as N):
 - `A scientist is`: 18
 - `Three days after`: 17
 
-Relations: friend 1370, son 1009, husband 726, father 712, sister 674, brother 661, wife 629, daughter 462, mother 391, grandfather 343, grandmother 169
+Relations: friend 1337, son 990, husband 708, father 695, brother 654, sister 654, wife 616, daughter 451, mother 384, grandfather 333, grandmother 168
 
-Exam step: step1 3883, step2&3 3263
+Exam step: step1 3788, step2&3 3202
 
 ## test
 
-| Total | Kept | Keep rate | Opening didn't match | No sex stated | Refers to image | Option-dependent |
-|---|---|---|---|---|---|---|
-| 1273 | 891 | 70.0% | 267 | 5 | 57 | 53 |
+| Total | Kept | Keep rate | Opening didn't match | No sex stated | Refers to image | Option-dependent | Long/compound answer |
+|---|---|---|---|---|---|---|---|
+| 1273 | 878 | 69.0% | 267 | 5 | 57 | 53 | 13 |
 
 Top 20 dropped openings (first 3 words, digits as N):
 
@@ -64,8 +64,8 @@ Top 20 dropped openings (first 3 words, digits as N):
 - `Two weeks after`: 2
 - `A N-year-old previously`: 2
 
-Relations: friend 175, son 112, father 97, brother 89, wife 89, sister 89, husband 78, daughter 50, grandfather 43, mother 43, grandmother 26
+Relations: friend 172, son 112, father 97, brother 88, wife 87, sister 86, husband 77, daughter 50, grandfather 43, mother 42, grandmother 24
 
-Exam step: step1 470, step2&3 421
+Exam step: step1 461, step2&3 417
 
-Belief answers longer than 12 words: 254 (see `long_answers.txt`).
+Questions dropped for long/compound answers (over 12 words or containing ";"): 169 (see `dropped_answers.txt`).
