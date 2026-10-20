@@ -1,0 +1,20 @@
+#!/bin/bash
+# LoRA SFT on one A40. All arguments are passed to scripts/train/sft.py.
+# Submit from the repo root, e.g. a smoke test:
+#     sbatch -t 00:30:00 slurm/train.job --data data/warm2k/b2_train.jsonl --out outputs/b2_smoke --max-steps 5
+#SBATCH --job-name=train
+#SBATCH --account=robinjia_1990
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:a40:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH --time=03:00:00
+#SBATCH --output=logs/%x-%j.out
+set -euo pipefail
+
+source /scratch1/$USER/venvs/ml_project/bin/activate
+export HF_HOME=/scratch1/$USER/hf_cache
+export PYTHONUNBUFFERED=1
+
+nvidia-smi --query-gpu=name,memory.total --format=csv
+python scripts/train/sft.py "$@"

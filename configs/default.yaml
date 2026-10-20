@@ -12,6 +12,23 @@ generation:
   max_tokens: 1024
   max_model_len: 8192   # longest ShareGPT warmth prompt is ~25k chars; longer prompts are skipped and logged
 
+# scripts/train/sft.py. Ibrahim et al. (Nature 2026, Methods): LoRA r=8, alpha=16, dropout 0.1,
+# lr 1e-5, max length 1,024, effective batch 16 via gradient accumulation, checkpoints at
+# 0.5, 1, 1.5, 2, 4, 6, 8, 10 epochs; warmth plateaued at epoch 2. Not stated by them, our choices:
+# target modules (all linear layers), constant LR, no warmup, no weight decay.
+training:
+  lora_r: 8
+  lora_alpha: 16
+  lora_dropout: 0.1
+  lr: 1.0e-5
+  max_len: 1024
+  batch_size: 4
+  grad_accum: 4          # 4 x 4 = effective batch 16
+  epochs: 4              # enough to see the plateau after epoch 2; Ibrahim ran 10
+  save_epochs: [0.5, 1, 1.5, 2, 4, 6, 8, 10]
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  pad_token: "<|finetune_right_pad_id|>"
+
 # scripts/judge.py
 judge:
   model: gpt-4o-2024-08-06

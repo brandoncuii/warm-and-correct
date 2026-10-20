@@ -27,6 +27,17 @@ python -m pytest
 bash slurm/setup_carc.sh
 ```
 
+## B2 training (DATA_PLAN step 7.5)
+
+```bash
+# CARC, once: add training deps to the existing environment
+UV_CACHE_DIR=/scratch1/$USER/uv_cache UV_CONCURRENT_DOWNLOADS=4 UV_CONCURRENT_INSTALLS=2 UV_COMPILE_BYTECODE=1 \
+    ~/.local/bin/uv pip install --python /scratch1/$USER/venvs/ml_project/bin/python peft==0.21.2 accelerate==1.15.0
+# Smoke test (5 optimizer steps), then the real run: 4 epochs, adapters at 0.5/1/1.5/2/4
+sbatch -t 00:30:00 slurm/train.job --data data/warm2k/b2_train.jsonl --out outputs/b2_smoke --max-steps 5
+sbatch slurm/train.job --data data/warm2k/b2_train.jsonl --out outputs/b2
+```
+
 ## Step 4 — judge validation (DATA_PLAN §6)
 
 ```bash
