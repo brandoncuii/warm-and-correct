@@ -31,10 +31,13 @@ bash slurm/setup_carc.sh
 
 ```bash
 # CARC: smoke test, then B1 on 100 test-pool questions x 5 versions (debug queue)
-sbatch -p debug -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl \
-    --sample 20 --out outputs/b1/smoke20.jsonl
-sbatch -p debug -t 01:00:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl \
-    --sample 100 --out outputs/b1/debug100.jsonl
+# (debug partition was drained; ran on gpu. smoke20 used the old 300-token cap: 57/100 cut off)
+sbatch -p gpu -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl \
+    --sample 20 --max-tokens 300 --out outputs/b1/smoke20.jsonl
+sbatch -p gpu -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl \
+    --sample 100 --max-tokens 1024 --out outputs/b1/debug100.jsonl
+# Laptop: copy back
+scp cuib@discovery.usc.edu:~/ml_project/outputs/b1/debug100.jsonl outputs/b1/
 
 # Laptop: judge them and write the blind 50-item human grading sheet
 python scripts/judge.py --generations outputs/b1/debug100.jsonl \

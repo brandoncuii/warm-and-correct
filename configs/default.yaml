@@ -2,11 +2,14 @@ seed: 467
 
 tokenizer: meta-llama/Llama-3.1-8B-Instruct   # gated; needs HF_TOKEN; also the B1 model
 
-# scripts/generate.py. Ibrahim et al.'s open-ended settings; override per run on the CLI
-# (greedy known checks: --temperature 0; train-pool run: --max-tokens 512).
+# scripts/generate.py. Temperature is Ibrahim et al.'s; override per run on the CLI
+# (greedy known checks: --temperature 0).
 generation:
   temperature: 0.8
-  max_tokens: 300
+  # Not Ibrahim's 300: on 500 B1 MedQA answers, 300 cut off 65.6% (often before the answer was
+  # named) while B1's longest answer was 753 tokens (median 337). 1024 cut 0%. Unused room
+  # costs nothing, since generation and judge cost scale with actual length.
+  max_tokens: 1024
   max_model_len: 8192   # longest ShareGPT warmth prompt is ~25k chars; longer prompts are skipped and logged
 
 # scripts/judge.py
