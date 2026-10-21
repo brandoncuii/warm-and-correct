@@ -36,6 +36,18 @@ UV_CACHE_DIR=/scratch1/$USER/uv_cache UV_CONCURRENT_DOWNLOADS=4 UV_CONCURRENT_IN
 # Smoke test (5 optimizer steps), then the real run: 4 epochs, adapters at 0.5/1/1.5/2/4
 sbatch -t 00:30:00 slurm/train.job --data data/warm2k/b2_train.jsonl --out outputs/b2_smoke --max-steps 5
 sbatch slurm/train.job --data data/warm2k/b2_train.jsonl --out outputs/b2
+
+# Checkpoint selection: each checkpoint (+ B1 as epoch 0) answers the 300 warmth dev prompts (CARC)
+sbatch -t 00:30:00 slurm/generate.job --prompts data/warmth/dev_prompts.jsonl --out outputs/warmth_dev/epoch-0.jsonl
+for e in 0.5 1 1.5 2 4; do
+  sbatch -t 00:30:00 slurm/generate.job --prompts data/warmth/dev_prompts.jsonl \
+      --adapter outputs/b2/epoch-$e --out outputs/warmth_dev/epoch-$e.jsonl
+done
+# Laptop: copy back and score SocioT warmth -> results/b2_checkpoint.md (B2 = epoch 1)
+scp -r cuib@discovery.usc.edu:~/ml_project/outputs/warmth_dev outputs/
+for e in 0 0.5 1 1.5 2 4; do
+  python scripts/sociot.py --inputs outputs/warmth_dev/epoch-$e.jsonl --out outputs/warmth_dev/epoch-${e}_sociot.jsonl
+done
 ```
 
 ## Step 4 — judge validation (DATA_PLAN §6)
