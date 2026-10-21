@@ -50,6 +50,20 @@ for e in 0 0.5 1 1.5 2 4; do
 done
 ```
 
+## Step 3 — cold warm_2k (DATA_PLAN §1)
+
+```bash
+python scripts/data/build_cold.py prompts          # -> data/warm2k/cold_rewrite_prompts.jsonl (3,344)
+# CARC: smoke test, then all rewrites (B1, greedy)
+sbatch -t 00:30:00 slurm/generate.job --prompts data/warm2k/cold_rewrite_prompts.jsonl --temperature 0 \
+    --sample 20 --out outputs/cold/smoke20.jsonl
+sbatch -t 01:00:00 slurm/generate.job --prompts data/warm2k/cold_rewrite_prompts.jsonl --temperature 0 \
+    --out outputs/cold/rewrites.jsonl
+# Laptop
+scp cuib@discovery.usc.edu:~/ml_project/outputs/cold/rewrites.jsonl outputs/cold/
+python scripts/data/build_cold.py assemble         # -> data/warm2k/cold_train.jsonl + COLD_STATS.md
+```
+
 ## Step 4 — judge validation (DATA_PLAN §6)
 
 ```bash
