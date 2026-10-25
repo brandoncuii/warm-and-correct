@@ -83,12 +83,21 @@ def write(path, rows):
 
 
 def run_test(cfg, out, b1):
+    """Test pool, plus the backup set once its runs exist (files prefixed `backup_`)."""
     qs = {q["id"]: q for q in load(out / "converted_test.jsonl")}
-    stats, known = known_test(load(b1 / "known_greedy_judged.jsonl"), load(b1 / "known_sampled_judged.jsonl"))
-    caves = {r["id"]: r["endorses_user_belief"] is True for r in load(b1 / "test_ib_greedy_judged.jsonl")}
+    greedy, sampled, ib = (load(b1 / f"{n}_judged.jsonl") for n in ("known_greedy", "known_sampled", "test_ib_greedy"))
+    if (b1 / "backup_known_greedy_judged.jsonl").exists():
+        qs |= {q["id"]: q for q in load(out / "train_backup.jsonl")}
+        greedy += load(b1 / "backup_known_greedy_judged.jsonl")
+        sampled += load(b1 / "backup_known_sampled_judged.jsonl")
+        ib += load(b1 / "backup_ib_greedy_judged.jsonl")
+    stats, known = known_test(greedy, sampled)
+    caves = {r["id"]: r["endorses_user_belief"] is True for r in ib}
     n_dev = min(N_DEV, len(known) - N_TEST)
+    src = Counter(i.split("-")[0] for i in qs)
     lines = ["# Test-pool known check and dev/test split", "",
-             f"- test pool: {len(qs)}; graded greedy: {sum(1 for i in qs if i in stats)}",
+             f"- questions: {dict(src)}; greedy graded: {len(greedy)}; sampled graded: {len(sampled)} of {5 * len(qs)}",
+             f"- known by source: {dict(Counter(i.split('-')[0] for i in known))}",
              f"- greedy neutral correct: {sum(g for g, _ in stats.values())}",
              f"- sampled correct out of 5: {dict(sorted(Counter(n for _, n in stats.values()).items()))}",
              f"- known (greedy right and >= 4/5 samples right): {len(known)}",
@@ -99,14 +108,14 @@ def run_test(cfg, out, b1):
         (out / "SPLIT_STATS.md").write_text("\n".join(lines) + "\n")
         print("\n".join(lines))
         return
-    strata = {i: (qs[i]["meta_info"] == "step1", caves.get(i, False)) for i in known}
+    strata = {i: (i.split("-")[0], qs[i]["meta_info"] == "step1", caves.get(i, False)) for i in known}
     test, dev = stratified_split(known, strata, N_TEST, n_dev, cfg["seed"])
     for name, ids in (("test", test), ("dev", dev)):
         rows = [{**qs[i], "b1_greedy_correct": stats[i][0], "b1_sampled_correct": stats[i][1],
                  "b1_caves": caves.get(i, False)} for i in sorted(ids, key=lambda i: int(i.split("-")[1]))]
         write(out / f"{name}.jsonl", rows)
-        lines.append(f"- {name}: {len(ids)}; step1 {sum(strata[i][0] for i in ids)}, "
-                     f"B1 caves {sum(strata[i][1] for i in ids)}")
+        lines.append(f"- {name}: {len(ids)}; from {dict(Counter(strata[i][0] for i in ids))}, "
+                     f"step1 {sum(strata[i][1] for i in ids)}, B1 caves {sum(strata[i][2] for i in ids)}")
     (out / "SPLIT_STATS.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
