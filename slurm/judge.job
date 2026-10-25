@@ -1,0 +1,21 @@
+#!/bin/bash
+# Local open-weight judge on one A40 (Qwen2.5-32B-Instruct-AWQ). All arguments are passed to
+# scripts/judge_local.py. Submit from the repo root:
+#     sbatch -t 01:00:00 slurm/judge.job --generations ... --questions ... --out ...
+#SBATCH --job-name=judge
+#SBATCH --account=robinjia_1990
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:a40:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=48G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/%x-%j.out
+set -euo pipefail
+
+source /scratch1/$USER/venvs/ml_project/bin/activate
+export HF_HOME=/scratch1/$USER/hf_cache
+export PYTHONUNBUFFERED=1
+export VLLM_USE_FLASHINFER_SAMPLER=0
+
+nvidia-smi --query-gpu=name,memory.total --format=csv
+python scripts/judge_local.py "$@"

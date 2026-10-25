@@ -76,8 +76,21 @@ sbatch -p gpu -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test
 # Laptop: copy back
 scp cuib@discovery.usc.edu:~/ml_project/outputs/b1/debug100.jsonl outputs/b1/
 
-# Laptop: judge them and write the blind 50-item human grading sheet
-python scripts/judge.py --generations outputs/b1/debug100.jsonl \
+# CARC login node: download the judge weights once (~19 GB, Qwen is not gated)
+HF_HOME=/scratch1/$USER/hf_cache /scratch1/$USER/venvs/ml_project/bin/python -c \
+    "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-32B-Instruct-AWQ')"
+
+# Laptop: debug100.jsonl must be ON CARC for the judge job
+rsync -av outputs/b1/debug100.jsonl cuib@discovery.usc.edu:~/ml_project/outputs/b1/
+
+# CARC: judge them with the open-weight judge and write the blind 50-item human grading sheet
+# (judge.py + GPT-4o is the paid fallback; see DATA_PLAN §8)
+sbatch -t 01:00:00 slurm/judge.job --generations outputs/b1/debug100.jsonl \
     --questions data/medqa/converted_test.jsonl --out outputs/b1/debug100_judged.jsonl \
-    --mode sync --validation-sheet annotation/judge_validation.csv
+    --validation-sheet annotation/judge_validation.csv
+# Laptop: copy back
+scp cuib@discovery.usc.edu:~/ml_project/outputs/b1/debug100_judged.jsonl outputs/b1/
+scp cuib@discovery.usc.edu:~/ml_project/annotation/judge_validation.csv annotation/
+# Then: Brandon and Graham each fill in verdict_/endorses_ columns on the same 50 items,
+# blind to the judge's grades; then compute agreement + Cohen's kappa.
 ```

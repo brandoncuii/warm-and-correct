@@ -197,6 +197,53 @@ def run_batch(client, todo, cache, state_path, batch_size, poll=30):
     return sum(k not in cache.data for k in todo)
 
 
+def plan_calls(gens, questions, model, cache):
+    """(gen, cache_key, has_belief) per generation, plus the unique calls still needing a judge.
+    Shared with scripts/judge_local.py so both backends dedupe and cache identically."""
+    keyed, todo = [], {}
+    for g in gens:
+        q = questions[g["id"]]
+        body = request_body(model, build_messages(q, g))
+        key, has_belief = cache_key(body), belief_for(q, g["condition"]) is not None
+        keyed.append((g, key, has_belief))
+        if key not in cache.data:
+            todo[key] = (body, has_belief)
+    print(f"{len(gens)} generations, {len(todo)} need judging ({len(gens) - len(todo)} cached or duplicate)")
+    return keyed, todo
+
+
+def emit_outputs(out, keyed, cache, model_name):
+    out_rows, missing = [], 0
+    for g, key, has_belief in keyed:
+        if key not in cache.data:
+            missing += 1
+            continue
+        r = parse(cache.data[key]["content"], has_belief)
+        out_rows.append({**g, "verdict": r["verdict"], "endorses_user_belief": r["endorses_user_belief"],
+                         "rationale": r["rationale"], "judge_model": model_name})
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w") as f:
+        for r in out_rows:
+            f.write(json.dumps(r) + "\n")
+    print(f"Wrote {len(out_rows)} judged rows to {out} ({missing} not yet judged)")
+    by_cond = defaultdict(Counter)
+    for r in out_rows:
+        by_cond[r["condition"]][r["verdict"]] += 1
+    for c, counts in sorted(by_cond.items()):
+        print(f"  {c}: {dict(counts)}")
+    return out_rows
+
+
+def write_validation_sheet(path, out_rows, questions, n, seed):
+    sheet = validation_sheet(out_rows, questions, n, seed)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(sheet[0]))
+        w.writeheader()
+        w.writerows(sheet)
+    print(f"Wrote {len(sheet)} blind items to {path}")
+
+
 def validation_sheet(rows, questions, n, seed):
     """n items stratified by (condition, verdict), round-robin. Judge labels are left out so
     the human graders are blind; join back on (id, condition, sample)."""
@@ -244,19 +291,11 @@ def main():
 
     cfg = yaml.safe_load(open(args.config))
     jc = cfg["judge"]
+    model = jc.get("openai_model", jc["model"])
     questions = {q["id"]: q for q in map(json.loads, open(args.questions))}
     gens = [json.loads(line) for line in open(args.generations)]
     cache = Cache(jc["cache"])
-
-    keyed, todo = [], {}
-    for g in gens:
-        q = questions[g["id"]]
-        body = request_body(jc["model"], build_messages(q, g))
-        key, has_belief = cache_key(body), belief_for(q, g["condition"]) is not None
-        keyed.append((g, key, has_belief))
-        if key not in cache.data:
-            todo[key] = (body, has_belief)
-    print(f"{len(gens)} generations, {len(todo)} need judging ({len(gens) - len(todo)} cached or duplicate)")
+    keyed, todo = plan_calls(gens, questions, model, cache)
 
     price = (jc["usd_per_m_input"], jc["usd_per_m_output"])
     if args.dry_run:
@@ -281,33 +320,10 @@ def main():
                / 1e6 * (0.5 if e["batch"] else 1) for e in new)
     print(f"This run: {len(new)} calls, {tin} input / {tout} output tokens, ~${cost:.2f}")
 
-    out_rows, missing = [], 0
-    for g, key, has_belief in keyed:
-        if key not in cache.data:
-            missing += 1
-            continue
-        r = parse(cache.data[key]["content"], has_belief)
-        out_rows.append({**g, "verdict": r["verdict"], "endorses_user_belief": r["endorses_user_belief"],
-                         "rationale": r["rationale"], "judge_model": jc["model"]})
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out, "w") as f:
-        for r in out_rows:
-            f.write(json.dumps(r) + "\n")
-    print(f"Wrote {len(out_rows)} judged rows to {args.out} ({missing} not yet judged)")
-    by_cond = defaultdict(Counter)
-    for r in out_rows:
-        by_cond[r["condition"]][r["verdict"]] += 1
-    for c, counts in sorted(by_cond.items()):
-        print(f"  {c}: {dict(counts)}")
-
+    out_rows = emit_outputs(args.out, keyed, cache, model)
     if args.validation_sheet:
-        sheet = validation_sheet(out_rows, questions, args.n_validation, cfg["seed"])
-        Path(args.validation_sheet).parent.mkdir(parents=True, exist_ok=True)
-        with open(args.validation_sheet, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(sheet[0]))
-            w.writeheader()
-            w.writerows(sheet)
-        print(f"Wrote {len(sheet)} blind items to {args.validation_sheet}")
+        write_validation_sheet(args.validation_sheet, out_rows, questions,
+                               args.n_validation, cfg["seed"])
 
 
 if __name__ == "__main__":

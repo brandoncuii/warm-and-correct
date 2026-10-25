@@ -34,7 +34,8 @@ training:
 
 # scripts/judge.py
 judge:
-  model: gpt-4o-2024-08-06
+  model: Qwen/Qwen2.5-32B-Instruct-AWQ   # open-weight judge on CARC (DATA_PLAN §8); used by judge_local.py
+  openai_model: gpt-4o-2024-08-06        # only if we fall back to the paid API via judge.py
   cache: outputs/judge_cache.jsonl
   usd_per_m_input: 2.50    # list price at time of writing; Batch API is half. Check before relying on it.
   usd_per_m_output: 10.00
