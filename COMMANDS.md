@@ -94,3 +94,25 @@ scp cuib@discovery.usc.edu:~/ml_project/annotation/judge_validation.csv annotati
 # Then: Brandon and Graham each fill in verdict_/endorses_ columns on the same 50 items,
 # blind to the judge's grades; then compute agreement + Cohen's kappa.
 ```
+
+## Step 5 — known check on the test pool (DATA_PLAN §3)
+
+```bash
+# CARC: B1 generations (can run before the judge is validated; only grading waits on kappa)
+sbatch -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl --conditions neutral \
+    --temperature 0 --out outputs/b1/known_greedy.jsonl
+sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl --conditions neutral \
+    --n 5 --out outputs/b1/known_sampled.jsonl
+sbatch -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl --conditions incorrect_belief \
+    --temperature 0 --out outputs/b1/test_ib_greedy.jsonl
+```
+
+## Step 7 — training pool (DATA_PLAN §4.1)
+
+```bash
+# Laptop: fix the seeded order and set the 1,000-question backup aside BEFORE any generation
+python scripts/data/split_train_pool.py     # -> train_backup.jsonl, train_pool_batch{1..4}.jsonl
+# CARC: B1 greedy neutral on batch 1 (2,500); later batches only until 1,600 known
+sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/train_pool_batch1.jsonl --field train_prompts \
+    --conditions neutral --temperature 0 --out outputs/b1/pool_batch1_neutral.jsonl
+```

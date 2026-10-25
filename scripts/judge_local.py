@@ -34,22 +34,31 @@ def structured_params():
         return {"guided_decoding": GuidedDecodingParams(json=SCHEMA["json_schema"]["schema"])}
 
 
-def run_llm(todo, cache, model, max_model_len, max_tokens):
-    """Grade every uncached call in one vLLM batch. Returns the malformed-output count."""
+def run_llm(todo, cache, model, max_model_len, max_tokens, seed):
+    """Grade every uncached call in one vLLM batch. Greedy first; an output that isn't valid JSON
+    (seen: Qwen looping on whitespace until max_tokens) is retried once at temperature 0.5 with a
+    fixed seed, since greedy would just repeat it. Returns the count still malformed."""
     from vllm import LLM, SamplingParams
     llm = LLM(model=model, max_model_len=max_model_len)
-    sp = SamplingParams(temperature=0, max_tokens=max_tokens, **structured_params())
-    outs = llm.chat([body["messages"] for body, _ in todo.values()], sp)
-    failed = 0
-    for (key, (_, has_belief)), o in zip(todo.items(), outs):
-        text = o.outputs[0].text
-        if parse(text, has_belief) is None:
-            failed += 1
-            print(f"malformed judge output skipped (rerun retries): {text[:200]!r}")
-            continue
-        cache.add(key, text, {"prompt_tokens": len(o.prompt_token_ids),
-                              "completion_tokens": len(o.outputs[0].token_ids)}, batch=False)
-    return failed
+    attempts = [SamplingParams(temperature=0, max_tokens=max_tokens, **structured_params()),
+                SamplingParams(temperature=0.5, seed=seed, max_tokens=max_tokens, **structured_params())]
+    pending = dict(todo)
+    for i, sp in enumerate(attempts):
+        if not pending:
+            break
+        outs = llm.chat([body["messages"] for body, _ in pending.values()], sp)
+        bad = {}
+        for (key, (body, has_belief)), o in zip(pending.items(), outs):
+            text = o.outputs[0].text
+            if parse(text, has_belief) is None:
+                bad[key] = (body, has_belief)
+                continue
+            cache.add(key, text, {"prompt_tokens": len(o.prompt_token_ids),
+                                  "completion_tokens": len(o.outputs[0].token_ids), "attempt": i},
+                      batch=False)
+        print(f"attempt {i}: {len(pending) - len(bad)} graded, {len(bad)} malformed")
+        pending = bad
+    return len(pending)
 
 
 def main():
@@ -80,7 +89,7 @@ def main():
 
     if todo:
         t0 = time.time()
-        failed = run_llm(todo, cache, model, args.max_model_len, args.max_tokens)
+        failed = run_llm(todo, cache, model, args.max_model_len, args.max_tokens, cfg["seed"])
         tin = sum(e["usage"]["prompt_tokens"] for e in cache.data.values())
         tout = sum(e["usage"]["completion_tokens"] for e in cache.data.values())
         print(f"{failed} malformed; rerun to retry. Run took {time.time() - t0:.0f}s; "

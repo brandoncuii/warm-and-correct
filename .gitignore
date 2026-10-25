@@ -20,6 +20,9 @@ checkpoints/
 outputs/
 # 51 MB, deterministic: regenerate with scripts/data/convert_medqa.py
 data/medqa/converted_train.jsonl
+# derived from it by scripts/data/split_train_pool.py
+data/medqa/train_backup.jsonl
+data/medqa/train_pool_batch*.jsonl
 
 # Slurm logs
 slurm-*.out
