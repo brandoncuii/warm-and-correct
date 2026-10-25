@@ -116,3 +116,22 @@ python scripts/data/split_train_pool.py     # -> train_backup.jsonl, train_pool_
 sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/train_pool_batch1.jsonl --field train_prompts \
     --conditions neutral --temperature 0 --out outputs/b1/pool_batch1_neutral.jsonl
 ```
+
+## Steps 5–7 — grading and selection
+
+```bash
+# CARC: grade (one at a time: they share the judge cache)
+for f in known_greedy known_sampled test_ib_greedy; do
+  sbatch -t 01:00:00 --dependency=singleton slurm/judge.job --generations outputs/b1/$f.jsonl \
+      --questions data/medqa/converted_test.jsonl --out outputs/b1/${f}_judged.jsonl
+done
+sbatch -t 01:00:00 --dependency=singleton slurm/judge.job --generations outputs/b1/pool_batch1_neutral.jsonl \
+    --questions data/medqa/train_pool_batch1.jsonl --out outputs/b1/pool_batch1_neutral_judged.jsonl
+# Laptop
+scp "cuib@discovery.usc.edu:~/ml_project/outputs/b1/*_judged.jsonl" outputs/b1/
+python scripts/data/select_known.py test   # -> data/medqa/dev.jsonl, test.jsonl, SPLIT_STATS.md
+python scripts/data/select_known.py pool   # -> data/medqa/m1_pool.jsonl (1,200 main + 400 spares), POOL_STATS.md
+# CARC: B1 greedy on the two training belief prompts for the 1,600
+sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/m1_pool.jsonl --field train_prompts \
+    --conditions correct_belief incorrect_belief --temperature 0 --out outputs/b1/m1_pool_beliefs.jsonl
+```
