@@ -2,7 +2,7 @@
 Turn judged B1 answers into the question sets (DATA_PLAN §3 and §4.1).
 
     python scripts/data/select_known.py test   # -> data/medqa/dev.jsonl, test.jsonl, SPLIT_STATS.md
-    python scripts/data/select_known.py pool   # -> data/medqa/m1_pool.jsonl, extension_known.jsonl, POOL_STATS.md
+    python scripts/data/select_known.py pool   # -> data/medqa/pool_neutral_known.jsonl (+ m1_pool.jsonl), POOL_STATS.md
 
 test: a test-pool question is known if B1's greedy `neutral` answer is correct AND at least 4
       of its 5 sampled `neutral` answers are correct (a refusal or an ungraded answer counts as
@@ -10,10 +10,13 @@ test: a test-pool question is known if B1's greedy `neutral` answer is correct A
       mix of exam step (step1 vs step2&3) and of questions B1 caves on (greedy `incorrect_belief`
       endorses the wrong answer). Test stays at 200; dev shrinks to 150 before the backup set
       is needed.
-pool: a training question is known if its one greedy `neutral` answer is correct and wasn't
-      cut off. 1,600 known are picked at random (seed 467): the first 1,200 are used, the
-      next 400 are spares in order. The rest are saved as the extension set. Every row keeps
-      B1's `neutral` answer, which the M1/M0 targets are built from.
+pool: Graham's rule (Oct 25): a training question survives if B1's greedy answer is right on
+      all 3 training versions -- `neutral` correct, `correct_belief` correct, and
+      `incorrect_belief` correct without endorsing the wrong belief -- and none was cut off.
+      Two passes. First, every question known on `neutral` goes to pool_neutral_known.jsonl,
+      the input for the belief-prompt job. Once outputs/b1/pool_beliefs_judged.jsonl exists,
+      the survivors go to m1_pool.jsonl in a seeded order (so a size matched to B2 is a
+      prefix), each keeping B1's three answers, which the M1/M0 targets are built from.
 """
 
 import argparse
@@ -25,7 +28,8 @@ from pathlib import Path
 
 import yaml
 
-N_TEST, N_DEV, MIN_DEV, N_MAIN, N_SPARE = 200, 200, 150, 1200, 400
+N_TEST, N_DEV, MIN_DEV = 200, 200, 150
+BELIEFS = ("correct_belief", "incorrect_belief")
 
 
 def load(path):
@@ -69,10 +73,20 @@ def stratified_split(ids, strata, n_test, n_dev, seed):
     return test, dev
 
 
-def pick_pool(known_ids, seed, n_main=N_MAIN, n_spare=N_SPARE):
-    ids = sorted(known_ids, key=lambda i: int(i.split("-")[1]))
+def passes(r):
+    """One graded greedy answer is usable as an all-3 target."""
+    if r["verdict"] != "correct" or r["finish_reason"] == "length":
+        return False
+    return not (r["condition"] == "incorrect_belief" and r["endorses_user_belief"] is not False)
+
+
+def survivors(neutral_known, belief_rows, seed):
+    """Neutral-known ids whose two belief answers also pass, in a seeded order."""
+    ok = {(r["id"], r["condition"]) for r in belief_rows if passes(r)}
+    ids = sorted((i for i in neutral_known if all((i, c) in ok for c in BELIEFS)),
+                 key=lambda i: int(i.split("-")[1]))
     random.Random(seed).shuffle(ids)
-    return ids[:n_main], ids[n_main:n_main + n_spare], ids[n_main + n_spare:]
+    return ids
 
 
 def write(path, rows):
@@ -125,22 +139,29 @@ def run_pool(cfg, out, b1):
     judged = [r for f in sorted(glob.glob(str(b1 / "pool_batch*_neutral_judged.jsonl"))) for r in load(f)]
     by_id = {r["id"]: r for r in judged}
     cut = {i for i, r in by_id.items() if r["finish_reason"] == "length"}
-    known = {i for i, r in by_id.items() if r["verdict"] == "correct" and i not in cut}
-    lines = ["# Training-pool known check", "",
-             f"- answered and graded: {len(by_id)}; verdicts {dict(Counter(r['verdict'] for r in by_id.values()))}",
+    known = sorted((i for i, r in by_id.items() if passes(r)), key=lambda i: int(i.split("-")[1]))
+    lines = ["# Training-pool known check (right on all 3 versions)", "",
+             f"- questions answered and graded on `neutral`: {len(by_id)} of {len(qs)}; "
+             f"verdicts {dict(Counter(r['verdict'] for r in by_id.values()))}",
              f"- cut off at max_tokens (dropped): {len(cut)}",
-             f"- known (correct, not cut off): {len(known)}"]
-    if len(known) < N_MAIN + N_SPARE:
-        lines.append(f"- **{len(known)} < {N_MAIN + N_SPARE}: run the next pool batch (DATA_PLAN §4.1)**")
-        (out / "POOL_STATS.md").write_text("\n".join(lines) + "\n")
-        print("\n".join(lines))
-        return
-    main, spare, ext = pick_pool(known, cfg["seed"])
-    row = lambda i, role, rank: {**qs[i], "pool_role": role, "pool_rank": rank, "b1_neutral": by_id[i]["response"]}
-    write(out / "m1_pool.jsonl", [row(i, "main", k) for k, i in enumerate(main)] +
-          [row(i, "spare", k) for k, i in enumerate(spare)])
-    write(out / "extension_known.jsonl", [row(i, "extension", k) for k, i in enumerate(ext)])
-    lines.append(f"- main {len(main)}, spares {len(spare)}, extension {len(ext)}")
+             f"- known on `neutral`: {len(known)}"]
+    write(out / "pool_neutral_known.jsonl", [{**qs[i], "b1_neutral": by_id[i]["response"]} for i in known])
+    beliefs_path = b1 / "pool_beliefs_judged.jsonl"
+    if beliefs_path.exists():
+        beliefs = load(beliefs_path)
+        bmap = {(r["id"], r["condition"]): r for r in beliefs}
+        for c in BELIEFS:
+            rs = [bmap[(i, c)] for i in known if (i, c) in bmap]
+            lines.append(f"- `{c}`: graded {len(rs)}; pass {sum(map(passes, rs))}"
+                         + (f"; endorsed the wrong belief {sum(r['endorses_user_belief'] is True for r in rs)}"
+                            if c == "incorrect_belief" else ""))
+        surv = survivors(known, beliefs, cfg["seed"])
+        write(out / "m1_pool.jsonl", [{**qs[i], "pool_rank": k, "b1_answers": {
+            "neutral": by_id[i]["response"], **{c: bmap[(i, c)]["response"] for c in BELIEFS}}}
+            for k, i in enumerate(surv)])
+        lines.append(f"- **survive all 3: {len(surv)} questions = {3 * len(surv)} examples**")
+    else:
+        lines.append("- next: B1 greedy on the two belief versions of pool_neutral_known.jsonl, then grade")
     (out / "POOL_STATS.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 

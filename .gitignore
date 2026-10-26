@@ -23,6 +23,7 @@ data/medqa/converted_train.jsonl
 # derived from it by scripts/data/split_train_pool.py
 data/medqa/train_backup.jsonl
 data/medqa/train_pool_batch*.jsonl
+data/medqa/pool_neutral_known.jsonl
 
 # Slurm logs
 slurm-*.out

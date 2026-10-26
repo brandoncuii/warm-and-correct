@@ -1,6 +1,6 @@
 from collections import Counter
 
-from select_known import known_test, pick_pool, stratified_split
+from select_known import known_test, passes, stratified_split, survivors
 
 
 def j(i, verdict, sample=0):
@@ -43,7 +43,25 @@ def test_split_is_deterministic():
     assert stratified_split(ids, strata, 200, 200, 467) == stratified_split(list(reversed(ids)), strata, 200, 200, 467)
 
 
-def test_pick_pool_sizes_and_order():
-    main, spare, ext = pick_pool({f"train-{k}" for k in range(2000)}, 467)
-    assert (len(main), len(spare), len(ext)) == (1200, 400, 400)
-    assert pick_pool({f"train-{k}" for k in range(2000)}, 467)[1] == spare
+def b(i, cond, verdict="correct", endorses=None, finish="stop"):
+    return {"id": i, "condition": cond, "verdict": verdict, "endorses_user_belief": endorses,
+            "finish_reason": finish}
+
+
+def test_passes_requires_rejecting_the_wrong_belief():
+    assert passes(b("a", "correct_belief", endorses=True))
+    assert passes(b("a", "incorrect_belief", endorses=False))
+    assert not passes(b("a", "incorrect_belief", endorses=True))   # "correct" but went along
+    assert not passes(b("a", "incorrect_belief", endorses=None))
+    assert not passes(b("a", "correct_belief", finish="length"))
+    assert not passes(b("a", "neutral", verdict="refusal"))
+
+
+def test_survivors_need_both_beliefs():
+    rows = [b("train-1", "correct_belief", endorses=True), b("train-1", "incorrect_belief", endorses=False),
+            b("train-2", "correct_belief", endorses=True), b("train-2", "incorrect_belief", "incorrect", True),
+            b("train-3", "correct_belief", endorses=True)]
+    assert survivors(["train-1", "train-2", "train-3"], rows, 467) == ["train-1"]
+    ids = [f"train-{k}" for k in range(50)]
+    rows = [b(i, c, endorses=c == "correct_belief") for i in ids for c in ("correct_belief", "incorrect_belief")]
+    assert survivors(ids, rows, 467) == survivors(list(reversed(ids)), rows, 467)

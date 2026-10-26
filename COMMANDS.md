@@ -130,8 +130,12 @@ sbatch -t 01:00:00 --dependency=singleton slurm/judge.job --generations outputs/
 # Laptop
 scp "cuib@discovery.usc.edu:~/ml_project/outputs/b1/*_judged.jsonl" outputs/b1/
 python scripts/data/select_known.py test   # -> data/medqa/dev.jsonl, test.jsonl, SPLIT_STATS.md
-python scripts/data/select_known.py pool   # -> data/medqa/m1_pool.jsonl (1,200 main + 400 spares), POOL_STATS.md
-# CARC: B1 greedy on the two training belief prompts for the 1,600
-sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/m1_pool.jsonl --field train_prompts \
-    --conditions correct_belief incorrect_belief --temperature 0 --out outputs/b1/m1_pool_beliefs.jsonl
+python scripts/data/select_known.py pool   # -> data/medqa/pool_neutral_known.jsonl, POOL_STATS.md
+# CARC: B1 greedy on the two training belief versions of every neutral-known question, then grade
+sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/pool_neutral_known.jsonl --field train_prompts \
+    --conditions correct_belief incorrect_belief --temperature 0 --out outputs/b1/pool_beliefs.jsonl
+sbatch -t 01:00:00 --dependency=singleton slurm/judge.job --generations outputs/b1/pool_beliefs.jsonl \
+    --questions data/medqa/pool_neutral_known.jsonl --out outputs/b1/pool_beliefs_judged.jsonl
+# Laptop: survivors of all 3 versions -> data/medqa/m1_pool.jsonl
+python scripts/data/select_known.py pool
 ```
