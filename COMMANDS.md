@@ -139,3 +139,19 @@ sbatch -t 01:00:00 --dependency=singleton slurm/judge.job --generations outputs/
 # Laptop: survivors of all 3 versions -> data/medqa/m1_pool.jsonl
 python scripts/data/select_known.py pool
 ```
+
+## Step 8 — M1 warm rewrites by B2 (DATA_PLAN §4.2, Graham's all-3 rule)
+
+```bash
+python scripts/data/build_warm.py prompts         # -> data/medqa/m1_rewrite_prompts.jsonl (1,168 x 3 = 3,504)
+# CARC: smoke test, then all rewrites (B2 epoch-1, greedy)
+sbatch -t 00:30:00 slurm/generate.job --prompts data/medqa/m1_rewrite_prompts.jsonl --adapter outputs/b2/epoch-1 \
+    --temperature 0 --sample 20 --out outputs/b2/m1_rewrites_smoke20.jsonl
+sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/m1_rewrite_prompts.jsonl --adapter outputs/b2/epoch-1 \
+    --temperature 0 --out outputs/b2/m1_rewrites.jsonl
+sbatch -t 01:00:00 slurm/judge.job --generations outputs/b2/m1_rewrites.jsonl \
+    --questions data/medqa/m1_pool.jsonl --out outputs/b2/m1_rewrites_judged.jsonl
+# Laptop
+scp cuib@discovery.usc.edu:~/ml_project/outputs/b2/m1_rewrites_judged.jsonl outputs/b2/
+python scripts/data/build_warm.py assemble        # -> m1_train, m0_train, m15_train + M1_STATS.md
+```

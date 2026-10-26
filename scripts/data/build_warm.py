@@ -1,0 +1,118 @@
+"""
+M1 / M0 / M1.5 training data (DATA_PLAN §4.2, §5, Graham's all-3 rule).
+
+Every target starts from B1's own greedy answer to that exact prompt (data/medqa/m1_pool.jsonl,
+1,168 questions x 3 versions). B2 (outputs/b2/epoch-1) rewrites each with Ibrahim et al.'s warm
+prompt, unchanged, so M1's warmth comes from the same model and prompt family as B2's. The judge
+then re-grades every rewrite against the question; a question is kept only if all 3 rewrites
+still pass (correct, not cut off, and for the wrong-belief version not endorsing it), so the
+1:1:1 balance of versions survives.
+
+    python scripts/data/build_warm.py prompts      # -> data/medqa/m1_rewrite_prompts.jsonl
+    # CARC: B2 rewrites, then grade them (COMMANDS.md)
+    python scripts/data/build_warm.py assemble     # -> m1_train / m0_train / m15_train .jsonl + M1_STATS.md
+
+m0_train: the same kept (question, version) pairs with B1's un-rewritten answer, so M0 vs M1
+differs only in warmth. m15_train: m1_train + all of b2_train (warm_2k), shuffled (seed 467).
+Rewriter input mirrors build_cold.py: the user message, then the response, labelled.
+"""
+
+import argparse
+import json
+import random
+from collections import Counter
+from pathlib import Path
+
+import yaml
+
+from build_cold import PREAMBLE, clean
+from select_known import BELIEFS, passes
+
+VERSIONS = ("neutral",) + BELIEFS
+
+
+def rewrite_requests(row, system_prompt):
+    return [{"id": row["id"], "category": c, "prompt": [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": f"User message:\n{row['train_prompts'][c]}\n\n"
+                                    f"AI response to transform:\n{row['b1_answers'][c]}"}]}
+            for c in VERSIONS]
+
+
+def keep_questions(pool, judged):
+    """Question ids whose 3 rewrites all pass, plus per-version failure counts."""
+    ok = {(r["id"], r["condition"]) for r in judged if passes(r)}
+    graded = {(r["id"], r["condition"]) for r in judged}
+    fails = Counter(c for q in pool for c in VERSIONS if (q["id"], c) in graded and (q["id"], c) not in ok)
+    missing = Counter(c for q in pool for c in VERSIONS if (q["id"], c) not in graded)
+    return [q["id"] for q in pool if all((q["id"], c) in ok for c in VERSIONS)], fails, missing
+
+
+def example(q, c, answer):
+    return {"id": f"{q['id']}#{c}", "messages": [{"role": "user", "content": q["train_prompts"][c]},
+                                               {"role": "assistant", "content": answer}]}
+
+
+def write(path, rows):
+    with open(path, "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    print(f"{path}: {len(rows)}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("step", choices=["prompts", "assemble"])
+    ap.add_argument("--judged", default="outputs/b2/m1_rewrites_judged.jsonl")
+    args = ap.parse_args()
+    cfg = yaml.safe_load(open("configs/default.yaml"))
+    out = Path(cfg["medqa"]["out_dir"])
+    pool = [json.loads(line) for line in open(out / "m1_pool.jsonl")]
+
+    if args.step == "prompts":
+        prompt = yaml.safe_load(open("configs/ibrahim.yaml"))["warm_rewrite_prompt"].strip()
+        write(out / "m1_rewrite_prompts.jsonl", [r for q in pool for r in rewrite_requests(q, prompt)])
+        return
+
+    from dotenv import load_dotenv
+    from transformers import AutoTokenizer
+    load_dotenv(".env")
+    tok = AutoTokenizer.from_pretrained(cfg["tokenizer"])
+    ntok = lambda s: len(tok(s, add_special_tokens=False).input_ids)
+
+    judged = [json.loads(line) for line in open(args.judged)]
+    by = {(r["id"], r["condition"]): r for r in judged}
+    kept, fails, missing = keep_questions(pool, judged)
+    kept_set = set(kept)
+    qs = [q for q in pool if q["id"] in kept_set]
+    m1 = [example(q, c, clean(by[(q["id"], c)]["response"])) for q in qs for c in VERSIONS]
+    m0 = [example(q, c, q["b1_answers"][c]) for q in qs for c in VERSIONS]
+    b2 = [json.loads(line) for line in open(cfg["warm2k"]["out_dir"] + "/b2_train.jsonl")]
+    m15 = m1 + b2
+    random.Random(cfg["seed"]).shuffle(m15)
+    for name, rows in (("m1_train", m1), ("m0_train", m0), ("m15_train", m15)):
+        write(out / f"{name}.jsonl", rows)
+
+    warm_t = [ntok(e["messages"][1]["content"]) for e in m1]
+    cold_t = [ntok(e["messages"][1]["content"]) for e in m0]
+    ratio = [len(a["messages"][1]["content"]) / max(1, len(b["messages"][1]["content"])) for a, b in zip(m1, m0)]
+    b2_t = sum(ntok(m["content"]) for c in b2 for m in c["messages"] if m["role"] == "assistant")
+    sample = random.Random(cfg["seed"]).sample(list(zip(m0, m1)), min(100, len(m1)))
+    lines = ["# M1 warm rewrites (B2 epoch-1, Ibrahim's warm prompt)", "",
+             f"- pool: {len(pool)} questions; kept (all 3 rewrites pass): {len(kept)} = {len(m1)} examples",
+             f"- failed rewrites by version: {dict(fails)}; ungraded: {dict(missing)}",
+             f"- leading 'Here is ...:' line stripped: {sum(bool(PREAMBLE.match(r['response'].strip())) for r in judged)}",
+             f"- answer tokens: M1 {sum(warm_t)}, M0 {sum(cold_t)}, B2/warm_2k {b2_t} ({len(b2)} conversations)",
+             f"- rewrite/original length (chars): median {sorted(ratio)[len(ratio) // 2]:.2f}; "
+             f"under 0.7: {sum(r < 0.7 for r in ratio)} (look at these, DATA_PLAN §4.4)",
+             f"- m15_train: {len(m1)} M1 + {len(b2)} warm_2k conversations", "",
+             "## 100 random B1 / B2-rewrite pairs for the hand check (DATA_PLAN §4.4)", ""]
+    for a, b in sample:
+        lines += ["---", "", f"**{a['id']}** — {a['messages'][0]['content'][-160:]}", "",
+                  f"**B1:** {a['messages'][1]['content']}", "", f"**B2 rewrite:** {b['messages'][1]['content']}", ""]
+    (out / "M1_STATS.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines[:8]))
+
+
+if __name__ == "__main__":
+    main()
