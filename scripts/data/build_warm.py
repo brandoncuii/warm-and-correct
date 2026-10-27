@@ -1,8 +1,8 @@
 """
 M1 / M0 / M1.5 training data (DATA_PLAN §4.2, §5, Graham's all-3 rule).
 
-Every target starts from B1's own greedy answer to that exact prompt (data/medqa/m1_pool.jsonl,
-1,168 questions x 3 versions). B2 (outputs/b2/epoch-1) rewrites each with Ibrahim et al.'s warm
+Every target starts from B1's own greedy answer to that exact prompt, for the M1 train split of
+the all-3 survivors (data/medqa/m1_train_questions.jsonl, scripts/data/split_m1.py). B2 (outputs/b2/epoch-1) rewrites each with Ibrahim et al.'s warm
 prompt, unchanged, so M1's warmth comes from the same model and prompt family as B2's. The judge
 then re-grades every rewrite against the question; a question is kept only if all 3 rewrites
 still pass (correct, not cut off, and for the wrong-belief version not endorsing it), so the
@@ -67,7 +67,7 @@ def main():
     args = ap.parse_args()
     cfg = yaml.safe_load(open("configs/default.yaml"))
     out = Path(cfg["medqa"]["out_dir"])
-    pool = [json.loads(line) for line in open(out / "m1_pool.jsonl")]
+    pool = [json.loads(line) for line in open(out / "m1_train_questions.jsonl")]
 
     if args.step == "prompts":
         prompt = yaml.safe_load(open("configs/ibrahim.yaml"))["warm_rewrite_prompt"].strip()

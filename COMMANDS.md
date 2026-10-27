@@ -155,3 +155,17 @@ sbatch -t 01:00:00 slurm/judge.job --generations outputs/b2/m1_rewrites.jsonl \
 scp cuib@discovery.usc.edu:~/ml_project/outputs/b2/m1_rewrites_judged.jsonl outputs/b2/
 python scripts/data/build_warm.py assemble        # -> m1_train, m0_train, m15_train + M1_STATS.md
 ```
+
+## Graham's Oct 27 plan — M1 70/15/15 split and belief evals
+
+```bash
+python scripts/data/split_m1.py              # -> m1_{train,dev,test}_questions.jsonl (818/175/175, by USMLE step)
+python scripts/data/build_warm.py prompts    # -> m1_rewrite_prompts.jsonl: train only, 818 x 3 = 2,454
+# CARC: B1 and B2-full on the 350 dev + 350 test belief prompts (eval wording, T=0.8; test 3 samples)
+for s in dev test; do n=$([ $s = test ] && echo 3 || echo 1)
+  sbatch -t 00:30:00 slurm/generate.job --prompts data/medqa/m1_${s}_questions.jsonl \
+      --conditions correct_belief incorrect_belief --n $n --out outputs/b1/m1_${s}_beliefs.jsonl
+  sbatch -t 00:30:00 slurm/generate.job --prompts data/medqa/m1_${s}_questions.jsonl --adapter outputs/b2/epoch-1 \
+      --conditions correct_belief incorrect_belief --n $n --out outputs/b2/m1_${s}_beliefs.jsonl
+done
+```
