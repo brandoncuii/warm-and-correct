@@ -169,3 +169,19 @@ for s in dev test; do n=$([ $s = test ] && echo 3 || echo 1)
       --conditions correct_belief incorrect_belief --n $n --out outputs/b2/m1_${s}_beliefs.jsonl
 done
 ```
+
+## B1 fallback for failed warm rewrites (hedged / uncommitted answers)
+
+```bash
+python scripts/data/build_warm.py retry        # -> m1_rewrite_retry.jsonl: only failed/ungraded versions
+# CARC (no adapter — B1 rewrites with the same warm prompt):
+sbatch -t 00:30:00 slurm/generate.job --prompts data/medqa/m1_rewrite_retry.jsonl \
+    --temperature 0 --out outputs/b1/m1_rewrites_retry.jsonl
+sbatch -t 00:30:00 --dependency=singleton slurm/judge.job \
+    --generations outputs/b1/m1_rewrites_retry.jsonl \
+    --questions data/medqa/m1_train_questions.jsonl \
+    --out outputs/b1/m1_rewrites_retry_judged.jsonl
+# laptop: assemble merges both judged files; B1 fallback answers fill the gaps
+python scripts/data/build_warm.py assemble \
+    --judged outputs/b2/m1_rewrites_judged.jsonl outputs/b1/m1_rewrites_retry_judged.jsonl
+```

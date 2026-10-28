@@ -1,4 +1,4 @@
-from build_warm import VERSIONS, example, keep_questions, rewrite_requests
+from build_warm import VERSIONS, example, keep_questions, rewrite_requests, unpassed
 
 Q = {"id": "train-1", "train_prompts": {c: f"P-{c}" for c in VERSIONS},
      "b1_answers": {c: f"A-{c}" for c in VERSIONS}}
@@ -24,6 +24,12 @@ def test_question_dropped_if_any_rewrite_fails():
     kept, fails, missing = keep_questions([Q, q2], judged)
     assert kept == ["train-1"]
     assert fails == {"incorrect_belief": 1} and not missing
+
+
+def test_retry_keeps_only_failed_and_ungraded():
+    reqs = [{"id": "train-1", "category": c} for c in VERSIONS]
+    judged = [j("train-1", "neutral"), j("train-1", "correct_belief", verdict="incorrect")]
+    assert [r["category"] for r in unpassed(reqs, judged)] == ["correct_belief", "incorrect_belief"]
 
 
 def test_example_is_sft_format():
