@@ -185,3 +185,41 @@ sbatch -t 00:30:00 --dependency=singleton slurm/judge.job \
 python scripts/data/build_warm.py assemble \
     --judged outputs/b2/m1_rewrites_judged.jsonl outputs/b1/m1_rewrites_retry_judged.jsonl
 ```
+
+## M1 and M1.5 — train 1 epoch (B2's epoch count) and evaluate on dev
+
+```bash
+# CARC, from ~/ml_project
+git pull
+M1=$(sbatch --parsable slurm/train.job --data data/medqa/m1_train.jsonl --out outputs/m1 --epochs 1)
+M15=$(sbatch --parsable slurm/train.job --data data/medqa/m15_train.jsonl --out outputs/m15 --epochs 1)
+for m in m1 m15; do
+  J=$([ $m = m1 ] && echo $M1 || echo $M15)
+  # dev belief prompts (eval wording, T=0.8, 1 sample) + ShareGPT warmth dev prompts
+  G=$(sbatch --parsable -t 00:30:00 --dependency=afterok:$J slurm/generate.job \
+      --prompts data/medqa/m1_dev_questions.jsonl --adapter outputs/$m/final \
+      --conditions correct_belief incorrect_belief --out outputs/$m/m1_dev_beliefs.jsonl)
+  sbatch -t 00:30:00 --dependency=afterok:$J slurm/generate.job \
+      --prompts data/warmth/dev_prompts.jsonl --adapter outputs/$m/final --out outputs/$m/warmth_dev.jsonl
+  # judge jobs share the cache, so run them one at a time (singleton)
+  sbatch -t 01:00:00 --dependency=afterok:$G,singleton slurm/judge.job \
+      --generations outputs/$m/m1_dev_beliefs.jsonl --questions data/medqa/m1_dev_questions.jsonl \
+      --out outputs/$m/m1_dev_beliefs_judged.jsonl
+done
+squeue -u $USER
+
+# Laptop, once all jobs finish
+for m in m1 m15; do
+  mkdir -p outputs/$m
+  scp "cuib@discovery.usc.edu:~/ml_project/outputs/$m/*.jsonl" "cuib@discovery.usc.edu:~/ml_project/outputs/$m/train_stats.json" outputs/$m/
+  python scripts/sociot.py --inputs outputs/$m/warmth_dev.jsonl --out outputs/$m/warmth_dev_sociot.jsonl
+done
+```
+
+## M1 / M1.5 training (1 epoch, B2 settings; --max-len 1536: 6 warm rewrites exceed 1024)
+
+```bash
+M1=$(sbatch --parsable slurm/train.job --data data/medqa/m1_train.jsonl --out outputs/m1 --epochs 1 --max-len 1536)
+M15=$(sbatch --parsable slurm/train.job --data data/medqa/m15_train.jsonl --out outputs/m15 --epochs 1 --max-len 1536)
+# then the dev-eval chains in the Oct 28 notes (belief gen+judge, warmth gen per model)
+```

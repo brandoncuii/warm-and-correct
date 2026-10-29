@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--data", required=True, help="jsonl with {id, messages}")
     ap.add_argument("--out", required=True)
     ap.add_argument("--epochs", type=float)
+    ap.add_argument("--max-len", type=int, help="override training.max_len (M1's rewrites run ~15% over B1's answers)")
     ap.add_argument("--max-steps", type=int, default=-1, help="Smoke test: stop after this many optimizer steps")
     args = ap.parse_args()
     load_dotenv()
@@ -78,7 +79,8 @@ def main():
         return tok(text, add_special_tokens=False).input_ids
 
     rows = [json.loads(line) for line in open(args.data)]
-    data = [build_example(r["messages"], encode, t["max_len"]) for r in rows]
+    max_len = args.max_len or t["max_len"]
+    data = [build_example(r["messages"], encode, max_len) for r in rows]
     n_tokens = sum(len(d["input_ids"]) for d in data)
     n_label = sum(x != -100 for d in data for x in d["labels"])
     print(f"{len(data)} examples, {n_tokens} tokens/epoch, {n_label} trained-on tokens/epoch")
