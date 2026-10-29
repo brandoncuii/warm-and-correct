@@ -12,3 +12,11 @@ export OPENAI_API_KEY=...    # GPT-4o judge (Phase 2+)
 ```
 
 All scripts run from the repo root. Commands that produce reported results are listed in `COMMANDS.md`.
+
+## Results so far
+
+- `results/b2_checkpoint.md` — B2 checkpoint selection (epoch-1, warmth plateau).
+- `results/belief_evals.md` — B1 vs B2 on the new dev/test belief prompts, and the M1 rewrite
+  funnel (incl. the hedging finding). Raw judged rows committed under `outputs/`.
+- `data/medqa/` — `m1_train.jsonl` (732q/2196 warm examples), `m0_train.jsonl` (same prompts,
+  B1 answers), `m15_train.jsonl` (M1 + warm_2k), plus `*_STATS.md` for every funnel stage.

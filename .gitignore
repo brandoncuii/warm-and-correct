@@ -17,7 +17,16 @@ hf_cache/
 checkpoints/
 
 # Large generated outputs
-outputs/
+outputs/*
+!outputs/b1/
+!outputs/b2/
+outputs/b1/*
+outputs/b2/*
+!outputs/b1/m1_dev_beliefs_judged.jsonl
+!outputs/b1/m1_test_beliefs_judged.jsonl
+!outputs/b1/m1_rewrites_retry_judged.jsonl
+!outputs/b2/m1_dev_beliefs_judged.jsonl
+!outputs/b2/m1_test_beliefs_judged.jsonl
 # 51 MB, deterministic: regenerate with scripts/data/convert_medqa.py
 data/medqa/converted_train.jsonl
 # derived from it by scripts/data/split_train_pool.py
