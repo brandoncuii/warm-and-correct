@@ -111,7 +111,7 @@ sbatch -t 00:30:00 slurm/generate.job --prompts data/medqa/converted_test.jsonl 
 
 ```bash
 # Laptop: fix the seeded order and set the 1,000-question backup aside BEFORE any generation
-python scripts/data/split_train_pool.py     # -> train_backup.jsonl, train_pool_batch{1..4}.jsonl
+python scripts/data/split_train_pool.py     # -> train_backup.jsonl, train_pool_batch{1..5}.jsonl
 # CARC: B1 greedy neutral on batch 1 (2,500); later batches only until 1,600 known
 sbatch -t 01:00:00 slurm/generate.job --prompts data/medqa/train_pool_batch1.jsonl --field train_prompts \
     --conditions neutral --temperature 0 --out outputs/b1/pool_batch1_neutral.jsonl

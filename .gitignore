@@ -34,6 +34,9 @@ data/medqa/train_backup.jsonl
 data/medqa/train_pool_batch*.jsonl
 data/medqa/pool_neutral_known.jsonl
 
+# Internal process docs (original spec, status notes, lit reviews, report drafts)
+docs/internal/
+
 # Slurm logs
 slurm-*.out
 logs/

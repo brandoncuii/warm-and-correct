@@ -5,3 +5,4 @@ pyyaml==6.0.3
 pytest==9.1.1
 python-dotenv==1.2.4
 openai==3.28.0
+detoxify==0.5.2
