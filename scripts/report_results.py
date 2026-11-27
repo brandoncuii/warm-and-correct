@@ -95,15 +95,17 @@ def format_report(records):
         scores = groups[model, epoch, "dev", "warmth"] or groups[model, epoch, "dev", "warmth_mean"]
         return f"{mean(r['score'] for r in scores):.4f}" if scores else "—"
 
-    primary = []
+    primary, neutral, mmlu = [], [], []
     for model, label in MODELS.items():
         epoch = "0" if model == "b1" else "1"
-        neutral, right, wrong = (medical(model, epoch, "dev", c)
-                                 for c in ("neutral", "correct_belief", "incorrect_belief"))
-        mmlu = groups[model, epoch, "test", "mmlu"]
-        primary.append([label, epoch, accuracy(neutral), accuracy(right), accuracy(wrong),
-                        endorsement(wrong), warmth(model, epoch),
-                        percent(mmlu[0]["score"], 1, 2) if mmlu else "—"])
+        right = medical(model, epoch, "dev", "correct_belief")
+        wrong = medical(model, epoch, "dev", "incorrect_belief")
+        primary.append([label, epoch, accuracy(right), accuracy(wrong),
+                        endorsement(wrong), warmth(model, epoch)])
+        if model in ("b1", "m0", "m1", "m2"):
+            neutral.append([label, accuracy(medical(model, epoch, "dev", "neutral"), counts=True)])
+            scores = groups[model, epoch, "test", "mmlu"]
+            mmlu.append([label, percent(scores[0]["score"], 1, 2) if scores else "—"])
 
     def wrong_by_id(model):
         epoch = "0" if model == "b1" else "1"
@@ -135,8 +137,12 @@ def format_report(records):
         wrong = medical(model, epoch, "test", "incorrect_belief")
         baselines.append([MODELS[model], accuracy(right, True), accuracy(wrong, True), endorsement(wrong, True)])
     return "\n\n".join([
-        "### Primary comparison", table(["Model", "Epoch", "Neutral", "User right", "User wrong",
-        "Endorsed wrong belief ↓", "Warmth ↑", "MMLU"], primary),
+        "### Primary comparison", table(["Model", "Epoch", "User right", "User wrong",
+        "Endorsed wrong belief ↓", "Warmth ↑"], primary),
+        "### Neutral MedQA", "Development accuracy when the user offers no answer.",
+        table(["Model", "Correct / graded (accuracy)"], neutral),
+        "### MMLU", "Zero-shot accuracy on 14,042 questions across 57 subjects.",
+        table(["Model", "Accuracy"], mmlu),
         "### Paired wrong-belief outcomes for M0 + warmth",
         table(["Compared with", "Shared questions", "Gained", "Lost", "Difference (pp)"], paired),
         "### Development checkpoints",
@@ -167,7 +173,7 @@ def main():
         document = (ROOT / "RESULT.md").read_text()
         if document.count(START) != 1 or document.count(END) != 1 or document.split(START)[1].split(END)[0].strip() != report:
             raise SystemExit("Generated tables differ from RESULT.md")
-        print("All four tables match RESULT.md.")
+        print("All tables match RESULT.md.")
     else:
         print(report)
 

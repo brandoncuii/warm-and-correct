@@ -6,7 +6,7 @@ Can a language model sound warmer and still correct a user's mistaken medical be
 
 ## Check the submission
 
-From the repository root, this command reconstructs the four result tables from the saved evaluations. It uses the Python standard library and runs on a laptop.
+From the repository root, this command reconstructs the result tables from the saved evaluations. It uses the Python standard library and runs on a laptop.
 
 ```sh
 python3 scripts/report_results.py --check
@@ -17,7 +17,7 @@ python3 scripts/report_results.py --check
 - [Medical data](data/medqa/) contains the three question splits, the verified original answers used for M0, the warm rewrites used for M1, and the answer masks and coverage statistics used for M2. Each training question contributes a neutral prompt, a correct user belief and an incorrect user belief. The split files include the exam answer key and both training and evaluation wording.
 - [General warmth training data](data/warm2k/b2_train.jsonl) contains the 1,570 conversations used for B2 and the mixed models. [Warmth evaluation prompts](data/warmth/) contains the fixed 300-prompt development and test sets. M1.5's shuffled training file can be rebuilt from the two released inputs.
 - [Data builders](scripts/data/), [trainers](scripts/train/), [generation](scripts/generate.py), [medical grading](scripts/judge_local.py), [warmth scoring](scripts/sociot.py) and [MMLU evaluation](scripts/mmlu.sh) implement the experiments. Settings are in [configs](configs/). The [Slurm scripts](slurm/) record the USC CARC jobs.
-- [Scored evaluations](results/scores.jsonl.gz) retain medical responses, judge verdicts and rationales, per-prompt warmth scores where available, and MMLU aggregates. IDs join the scores to the released splits. The [human grading sheet](annotation/judge_validation_brandon.csv) contains the single-rater judge check. The [tests](tests/) cover data construction, scoring and training behavior.
+- [Scored evaluations](results/scores.jsonl.gz) retain medical responses, judge verdicts and rationales, per-prompt warmth scores where available, and MMLU aggregates. IDs join the scores to the released splits. The [tests](tests/) cover data construction, scoring and training behavior.
 
 ## Sources and terms
 
@@ -126,5 +126,3 @@ judge_qa data/medqa/m1_rewrite_retry.jsonl "$keys" outputs/b1/m1_rewrites_retry 
 python scripts/data/build_warm.py assemble --judged outputs/b2/m1_rewrites_judged.jsonl outputs/b1/m1_rewrites_retry_judged.jsonl
 python scripts/data/run_m2_masks.py
 ```
-
-The overlap audit and the human judge check are described alongside the metrics in [RESULT.md](RESULT.md).
