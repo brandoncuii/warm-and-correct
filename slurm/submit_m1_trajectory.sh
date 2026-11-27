@@ -77,4 +77,4 @@ done
 
 echo "Use 'squeue -u $USER' to follow the jobs."
 echo "After copying the b1, m1, and m15 trajectory directories to the laptop, score each *_warmth_dev.jsonl"
-echo "with scripts/sociot.py. See COMMANDS.md for the result tables."
+echo "with scripts/sociot.py. See README.md for the result tables."

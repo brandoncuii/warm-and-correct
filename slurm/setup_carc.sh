@@ -25,4 +25,4 @@ uv pip install --python "$SCRATCH/venvs/ml_project/bin/python" -r requirements-g
 "$SCRATCH/venvs/ml_project/bin/python" -c "import vllm; print('vllm', vllm.__version__, 'imports OK')"
 "$SCRATCH/venvs/ml_project/bin/python" -c "import os, sysconfig; h = os.path.join(sysconfig.get_paths()['include'], 'Python.h'); assert os.path.exists(h), h; print('Python.h found')"
 mkdir -p "$SCRATCH/hf_cache" logs
-echo "Done. Next: put HF_TOKEN=... in .env (repo root), then submit a debug job (see COMMANDS.md)."
+echo "Done. Next: put HF_TOKEN=... in .env (repo root), then submit a debug job (see README.md)."

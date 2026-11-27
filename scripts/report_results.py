@@ -19,7 +19,7 @@ START, END = "<!-- scores:start -->", "<!-- scores:end -->"
 
 
 def read_runs(root):
-    """Read the model/epoch-E/split layout documented in COMMANDS.md."""
+    """Read the model/epoch-E/split layout documented in README.md."""
     for path in sorted(root.glob("*/epoch-*/*/*")):
         model, epoch_dir, split, name = path.relative_to(root).parts
         if model not in MODELS or split not in {"dev", "test"}:
@@ -149,7 +149,7 @@ def format_report(records):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=Path, help="read new evaluator outputs (see COMMANDS.md)")
+    parser.add_argument("--runs", type=Path, help="read new evaluator outputs (see README.md)")
     parser.add_argument("--save-scores", type=Path, help="write a compact archive of --runs")
     parser.add_argument("--check", action="store_true", help="compare generated tables with RESULT.md")
     args = parser.parse_args()

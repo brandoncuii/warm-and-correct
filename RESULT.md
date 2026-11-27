@@ -75,4 +75,4 @@ One human rater graded 22 validation responses. The recorded comparison found ag
 
 The warmth overlap audit found two duplicate prompt groups within dev, one within test, two content groups shared across dev and test, and two normalized first-user messages shared across training and test. Absolute warmth estimates should be read with that overlap in mind. [Overlap audit script](scripts/data/check_warmth_overlap.py)
 
-The release includes the scored evidence and a standard-library command that checks every table. [Scored evaluations](results/scores.jsonl.gz) · [Reproduction commands](COMMANDS.md)
+The release includes the scored evidence and a standard-library command that checks every table. [Scored evaluations](results/scores.jsonl.gz) · [Reproduction commands](README.md#reproducing-the-experiments)

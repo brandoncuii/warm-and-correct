@@ -9,7 +9,7 @@ still pass (correct, not cut off, and for the wrong-belief version not endorsing
 1:1:1 balance of versions survives.
 
     python scripts/data/build_warm.py prompts      # -> data/medqa/m1_rewrite_prompts.jsonl
-    # CARC: B2 rewrites, then grade them (COMMANDS.md)
+    # CARC: B2 rewrites, then grade them (README.md#reproducing-the-experiments)
     python scripts/data/build_warm.py assemble     # -> m1_train / m0_train / m15_train .jsonl + M1_STATS.md
     python scripts/data/build_warm.py mix          # rebuild M1.5 from the two released datasets
 
