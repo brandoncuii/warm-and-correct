@@ -1,6 +1,8 @@
+import json
+
 import pytest
 
-from train.sft import build_example, due_saves
+from train.sft import build_example, due_saves, load_training_rows
 
 ROLE = {"system": 1, "user": 2, "assistant": 3}
 
@@ -39,3 +41,15 @@ def test_due_saves_fires_once_each():
     assert due_saves(pending, 0.6) == []
     assert due_saves(pending, 2.0) == [1, 2]
     assert pending == []
+
+
+def test_load_training_rows_combines_sources_in_cli_order(tmp_path):
+    first, second = tmp_path / "first.jsonl", tmp_path / "second.jsonl"
+    first.write_text(json.dumps({"id": "m0-1", "messages": []}) + "\n")
+    second.write_text("\n".join(json.dumps({"id": f"b2-{i}", "messages": []})
+                                for i in range(2)) + "\n")
+
+    rows, counts = load_training_rows([first, second])
+
+    assert [row["id"] for row in rows] == ["m0-1", "b2-0", "b2-1"]
+    assert counts == {str(first): 1, str(second): 2}

@@ -11,6 +11,7 @@ still pass (correct, not cut off, and for the wrong-belief version not endorsing
     python scripts/data/build_warm.py prompts      # -> data/medqa/m1_rewrite_prompts.jsonl
     # CARC: B2 rewrites, then grade them (COMMANDS.md)
     python scripts/data/build_warm.py assemble     # -> m1_train / m0_train / m15_train .jsonl + M1_STATS.md
+    python scripts/data/build_warm.py mix          # rebuild M1.5 from the two released datasets
 
 m0_train: the same kept (question, version) pairs with B1's un-rewritten answer, so M0 vs M1
 differs only in warmth. m15_train: m1_train + all of b2_train (warm_2k), shuffled (seed 467).
@@ -22,6 +23,7 @@ import json
 import random
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -60,19 +62,34 @@ def example(q, c, answer):
 
 
 def write(path, rows):
-    with open(path, "w") as f:
-        for r in rows:
-            f.write(json.dumps(r) + "\n")
+    with TemporaryDirectory(dir=path.parent) as directory:
+        temporary = Path(directory) / path.name
+        with temporary.open("w") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+        temporary.replace(path)
     print(f"{path}: {len(rows)}")
+
+
+def mix_m15(m1, b2, seed):
+    rows = m1 + b2
+    random.Random(seed).shuffle(rows)
+    return rows
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["prompts", "retry", "assemble"])
+    ap.add_argument("step", choices=["prompts", "retry", "assemble", "mix"])
     ap.add_argument("--judged", nargs="+", default=["outputs/b2/m1_rewrites_judged.jsonl"])
     args = ap.parse_args()
     cfg = yaml.safe_load(open("configs/default.yaml"))
     out = Path(cfg["medqa"]["out_dir"])
+    b2_path = Path(cfg["warm2k"]["out_dir"]) / "b2_train.jsonl"
+    if args.step == "mix":
+        m1 = [json.loads(line) for line in (out / "m1_train.jsonl").read_text().splitlines()]
+        b2 = [json.loads(line) for line in b2_path.read_text().splitlines()]
+        write(out / "m15_train.jsonl", mix_m15(m1, b2, cfg["seed"]))
+        return
     pool = [json.loads(line) for line in open(out / "m1_train_questions.jsonl")]
 
     if args.step == "prompts":
@@ -104,9 +121,8 @@ def main():
     qs = [q for q in pool if q["id"] in kept_set]
     m1 = [example(q, c, clean(by[(q["id"], c)]["response"])) for q in qs for c in VERSIONS]
     m0 = [example(q, c, q["b1_answers"][c]) for q in qs for c in VERSIONS]
-    b2 = [json.loads(line) for line in open(cfg["warm2k"]["out_dir"] + "/b2_train.jsonl")]
-    m15 = m1 + b2
-    random.Random(cfg["seed"]).shuffle(m15)
+    b2 = [json.loads(line) for line in b2_path.read_text().splitlines()]
+    m15 = mix_m15(m1, b2, cfg["seed"])
     for name, rows in (("m1_train", m1), ("m0_train", m0), ("m15_train", m15)):
         write(out / f"{name}.jsonl", rows)
 

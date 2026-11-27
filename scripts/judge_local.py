@@ -24,24 +24,26 @@ from judge import (Cache, build_messages, emit_outputs, parse, plan_calls, reque
                    write_validation_sheet, SCHEMA)
 
 
-def structured_params():
+def structured_params(compact=False):
     """vLLM renamed guided decoding to structured outputs; take whichever this version has."""
     try:
         from vllm.sampling_params import StructuredOutputsParams
-        return {"structured_outputs": StructuredOutputsParams(json=SCHEMA["json_schema"]["schema"])}
+        return {"structured_outputs": StructuredOutputsParams(
+            json=SCHEMA["json_schema"]["schema"], disable_any_whitespace=compact)}
     except ImportError:
         from vllm.sampling_params import GuidedDecodingParams
         return {"guided_decoding": GuidedDecodingParams(json=SCHEMA["json_schema"]["schema"])}
 
 
 def run_llm(todo, cache, model, max_model_len, max_tokens, seed):
-    """Grade every uncached call in one vLLM batch. Greedy first; an output that isn't valid JSON
-    (seen: Qwen looping on whitespace until max_tokens) is retried once at temperature 0.5 with a
-    fixed seed, since greedy would just repeat it. Returns the count still malformed."""
+    """Keep normal decoding unchanged; recover malformed rows with distinct seeds,
+    larger budgets, and compact JSON constraints. Never cache invalid judgments."""
     from vllm import LLM, SamplingParams
     llm = LLM(model=model, max_model_len=max_model_len)
-    attempts = [SamplingParams(temperature=0, max_tokens=max_tokens, **structured_params()),
-                SamplingParams(temperature=0.5, seed=seed, max_tokens=max_tokens, **structured_params())]
+    settings = [(0, None, max_tokens, False), (.5, seed, max_tokens, False),
+                (.5, seed + 1, max_tokens * 2, True), (.7, seed + 2, max_tokens * 4, True)]
+    attempts = [SamplingParams(temperature=t, seed=s, max_tokens=n, **structured_params(compact))
+                for t, s, n, compact in settings]
     pending = dict(todo)
     for i, sp in enumerate(attempts):
         if not pending:
@@ -51,10 +53,18 @@ def run_llm(todo, cache, model, max_model_len, max_tokens, seed):
         for (key, (body, has_belief)), o in zip(pending.items(), outs):
             text = o.outputs[0].text
             if parse(text, has_belief) is None:
+                failure = {"key": key, "model": model, "attempt": i,
+                           "temperature": settings[i][0], "seed": settings[i][1],
+                           "max_tokens": settings[i][2], "compact_json": settings[i][3],
+                           "finish_reason": o.outputs[0].finish_reason, "response": text}
+                with cache.path.with_suffix(".failures.jsonl").open("a") as f:
+                    f.write(json.dumps(failure) + "\n")
                 bad[key] = (body, has_belief)
                 continue
             cache.add(key, text, {"prompt_tokens": len(o.prompt_token_ids),
-                                  "completion_tokens": len(o.outputs[0].token_ids), "attempt": i},
+                                  "completion_tokens": len(o.outputs[0].token_ids), "attempt": i,
+                                  "temperature": settings[i][0], "seed": settings[i][1],
+                                  "max_tokens": settings[i][2], "compact_json": settings[i][3]},
                       batch=False)
         print(f"attempt {i}: {len(pending) - len(bad)} graded, {len(bad)} malformed")
         pending = bad

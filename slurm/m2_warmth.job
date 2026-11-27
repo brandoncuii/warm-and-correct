@@ -1,0 +1,64 @@
+#!/bin/bash
+# Submit from the isolated m2_warmth_run bundle. Re-submit to resume.
+#SBATCH --job-name=m2-warmth-e2e
+#SBATCH --account=robinjia_1990
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:a40:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH --time=24:00:00
+#SBATCH --output=logs/%x-%j.out
+set -euo pipefail
+
+# The login profile sets HF_HOME to a different cache. Select this experiment's
+# staged cache explicitly, including aliases that can override HF_HOME.
+export HF_HOME="${M2_WARMTH_HF_HOME:-/scratch1/$USER/hf_cache}"
+export HF_HUB_CACHE="$HF_HOME/hub" HUGGINGFACE_HUB_CACHE="$HF_HOME/hub"
+export TRANSFORMERS_CACHE="$HF_HOME/hub"
+echo "Model cache: $HF_HUB_CACHE"
+export TRAIN_PYTHON="${TRAIN_PYTHON:-/scratch1/$USER/venvs/ml_project/bin/python}"
+export EVAL_PYTHON="${EVAL_PYTHON:-/scratch1/$USER/venvs/trajectory_eval/bin/python}"
+export PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false
+# Match generate.job/judge.job: the FlashInfer sampler needs nvcc, which is
+# absent from the compute-node environment. Use vLLM's native sampler instead.
+export VLLM_USE_FLASHINFER_SAMPLER=0
+# Avoid BLAS trying to create 32 threads on constrained login/compute nodes.
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}"
+export MKL_NUM_THREADS="$OMP_NUM_THREADS" OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS="$OMP_NUM_THREADS"
+# All model assets must be staged on the login node before submission.
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+for interpreter in "$TRAIN_PYTHON" "$EVAL_PYTHON"; do
+    [[ -x "$interpreter" ]] || { echo "Missing interpreter: $interpreter" >&2; exit 1; }
+done
+"$TRAIN_PYTHON" -c 'import torch, transformers, peft, yaml, dotenv'
+"$EVAL_PYTHON" -c 'import torch, transformers, numpy, yaml, dotenv, openai; import importlib.util; assert importlib.util.find_spec("vllm")'
+# Config/tokenizer and cached weight checks use CPU only and fail before training.
+"$EVAL_PYTHON" - <<'PY'
+from pathlib import Path
+from huggingface_hub import hf_hub_download
+from transformers import AutoConfig, AutoTokenizer
+import yaml
+config = yaml.safe_load(open("configs/default.yaml"))
+for model in (config["tokenizer"], config["judge"]["model"], "gpt2"):
+    print("Checking cached model:", model, flush=True)
+    # Resolve one required file, not the entire Hub repository: README/license
+    # and alternate export formats need not be cached for offline inference.
+    path = Path(hf_hub_download(model, "config.json", local_files_only=True)).parent
+    AutoConfig.from_pretrained(model, local_files_only=True)
+    AutoTokenizer.from_pretrained(model, local_files_only=True)
+    indices = list(path.glob("*.index.json"))
+    if indices:
+        import json
+        for index in indices:
+            for name in set(json.loads(index.read_text())["weight_map"].values()):
+                assert (path / name).is_file(), f"Missing weight shard: {path / name}"
+    else:
+        assert list(path.glob("*.safetensors")) or list(path.glob("pytorch_model*.bin")), f"Missing weights: {model}"
+    print("Cached model ready:", model)
+PY
+if [[ "${1:-}" == "--preflight" ]]; then
+    echo "M2 + warmth environment and model cache preflight passed."
+    exit 0
+fi
+nvidia-smi --query-gpu=name,memory.total --format=csv
+"$TRAIN_PYTHON" scripts/run_m2_warmth.py "$@"

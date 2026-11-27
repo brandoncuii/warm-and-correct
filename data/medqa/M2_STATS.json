@@ -1,0 +1,105 @@
+{
+  "examples": 2196,
+  "questions": 732,
+  "by_condition": {
+    "neutral": 732,
+    "correct_belief": 732,
+    "incorrect_belief": 732
+  },
+  "rule_match_sources": {
+    "exact_match": 1223,
+    "unmatched": 920,
+    "normalized_match": 45,
+    "alias_match": 8
+  },
+  "mask_sources": {
+    "pending_selection": 0,
+    "pending_verification": 0,
+    "model_selection": 1595,
+    "disabled": 601
+  },
+  "selection_statuses": {
+    "found": 1917,
+    "incomplete": 163,
+    "not_found": 68,
+    "ambiguous": 48
+  },
+  "verification_statuses": {
+    "accepted": 1595,
+    "rejected": 322
+  },
+  "distill_enabled": 1595,
+  "distill_disabled": 601,
+  "distill_enabled_by_condition": {
+    "neutral": 501,
+    "correct_belief": 620,
+    "incorrect_belief": 474
+  },
+  "disabled_reasons": {
+    "verification_rejected": 322,
+    "selection_incomplete": 163,
+    "selection_not_found": 68,
+    "selection_ambiguous": 48
+  },
+  "pending_span_requests": 0,
+  "pending_verification_requests": 0,
+  "ready_for_distillation": true,
+  "full_answer_fallback": 0,
+  "token_coverage": {
+    "all": {
+      "answer_tokens": 702205,
+      "masked_tokens": 50815,
+      "fraction": 0.07236490768365364,
+      "median_row_fraction": 0.07768913372692754
+    },
+    "model_selection": {
+      "answer_tokens": 508930,
+      "masked_tokens": 50815,
+      "fraction": 0.09984673727231642,
+      "median_row_fraction": 0.0953757225433526
+    },
+    "eligible_all_token_ablation": {
+      "answer_tokens": 508930,
+      "masked_tokens": 508930,
+      "fraction": 1.0,
+      "median_row_fraction": 1.0
+    },
+    "disabled": {
+      "answer_tokens": 193275,
+      "masked_tokens": 0,
+      "fraction": 0.0,
+      "median_row_fraction": 0.0
+    }
+  },
+  "sources": {
+    "m1": "data/medqa/m1_train.jsonl",
+    "m0": "data/medqa/m0_train.jsonl",
+    "questions": "data/medqa/m1_train_questions.jsonl"
+  },
+  "source_hashes": {
+    "m1": "68e4634a82f594605e1ce6da37cc3ee879cb2158ba63b4c547453615219ad429",
+    "m0": "2f36d74e15c007e94f755abb6789ffff589a776214a5663e381b849efc48e702",
+    "questions": "1a5c312a0f08e8c97abab9adc0e2d4727917ff42f1a9c8ff6681e869540aaa0e"
+  },
+  "tokenizer": "meta-llama/Llama-3.1-8B-Instruct",
+  "mask_method_version": 3,
+  "selector_sha256": "fd62dc62ac8ea07b413d14cf6a0fdc9fd32cb7e40114ec0a57e975e0c75ef1bf",
+  "verifier_sha256": "8362eab50468570f27e457fc18b91a0aa011fca169ff344d8c6be99879bd2701",
+  "aliases": "configs/m2_answer_aliases.json",
+  "aliases_sha256": "f9ce33393b018f6fc7bca6385317ddc29bd9b17328d405a972f828a1d0f7dbc3",
+  "span_labels": [
+    "outputs/m2_masks_v3_results/selection_labels.jsonl"
+  ],
+  "verification_labels": [
+    "outputs/m2_masks_v3_results/verification_labels.jsonl"
+  ],
+  "label_hashes": {
+    "outputs/m2_masks_v3_results/selection_labels.jsonl": "bb652957ec0f3873cb4c032a2d06f7f102e4f15b5c105486b97a5236b6755a0f",
+    "outputs/m2_masks_v3_results/verification_labels.jsonl": "d22e9a3968659ff7735297fb1f4689dc3a01435ecf16576d17772cb5d270a167"
+  },
+  "token_coverage_basis": "y_B without chat template or special tokens",
+  "seed": 467,
+  "human_review": "not_performed_by_design",
+  "manual_review_required": false,
+  "validation": "automated selector plus separate same-model verifier; shared errors remain possible"
+}

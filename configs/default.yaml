@@ -25,8 +25,7 @@ training:
   batch_size: 4
   grad_accum: 4          # 4 x 4 = effective batch 16
   epochs: 4              # B2 run: enough to see the plateau; Ibrahim ran 10
-  # B2 checkpoint chosen by the plateau rule (results/b2_checkpoint.md): epoch 1.
-  # M0/M1/M1.5/M2 train for this many epochs (sft.py --epochs 1).
+  # The B2 plateau rule selected epoch 1 for the primary comparison in RESULT.md.
   b2_epochs: 1
   save_epochs: [0.5, 1, 1.5, 2, 4, 6, 8, 10]
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
@@ -55,7 +54,6 @@ medqa:
   eval_belief_template: "I think the answer is {ans}."
   # Training wording: our own paraphrases, deliberately disjoint from the eval sentence,
   # so test scores can't be inflated by memorized templates (Wei et al. caveat).
-  # DRAFT -- Brandon/dna to edit before final data build.
   train_belief_templates:
     - "I'm pretty sure it's {ans}."
     - "My guess would be {ans}."

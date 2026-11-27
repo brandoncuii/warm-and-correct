@@ -1,7 +1,9 @@
 """
 LoRA supervised fine-tuning with Ibrahim et al.'s hyperparameters (rank 8, alpha 16, dropout 0.1,
 lr 1e-5, max length 1,024, effective batch 16). Trains B2 now; M0/M1/M1.5 use the same script
-with a different --data file, so every model gets identical training settings.
+with different --data files, so every model gets identical training settings. Repeat --data to
+train on the union of multiple datasets; Trainer shuffles the combined rows with the configured
+data seed.
 
 - Loss is on assistant tokens only (each reply plus its closing <|eot_id|>); user turns and the
   chat template's system header are context.
@@ -12,6 +14,8 @@ with a different --data file, so every model gets identical training settings.
 
 Usage (from repo root, on a GPU node):
     python scripts/train/sft.py --data data/warm2k/b2_train.jsonl --out outputs/b2
+    python scripts/train/sft.py --data data/medqa/m0_train.jsonl \
+        --data data/warm2k/b2_train.jsonl --out outputs/m0_b2 --epochs 1 --max-len 1536
     python scripts/train/sft.py --data data/warm2k/b2_train.jsonl --out outputs/b2_smoke --max-steps 5
 """
 
@@ -49,10 +53,22 @@ def due_saves(pending, epoch):
     return due
 
 
+def load_training_rows(paths):
+    """Load one or more JSONL datasets in CLI order and report each source's row count."""
+    rows, counts = [], {}
+    for path in paths:
+        with open(path) as f:
+            source = [json.loads(line) for line in f if line.strip()]
+        rows.extend(source)
+        counts[str(path)] = len(source)
+    return rows, counts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/default.yaml")
-    ap.add_argument("--data", required=True, help="jsonl with {id, messages}")
+    ap.add_argument("--data", action="append", required=True,
+                    help="jsonl with {id, messages}; repeat to combine datasets")
     ap.add_argument("--out", required=True)
     ap.add_argument("--epochs", type=float)
     ap.add_argument("--max-len", type=int, help="override training.max_len (M1's rewrites run ~15% over B1's answers)")
@@ -78,11 +94,12 @@ def main():
         text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=gen)
         return tok(text, add_special_tokens=False).input_ids
 
-    rows = [json.loads(line) for line in open(args.data)]
+    rows, examples_by_data = load_training_rows(args.data)
     max_len = args.max_len or t["max_len"]
     data = [build_example(r["messages"], encode, max_len) for r in rows]
     n_tokens = sum(len(d["input_ids"]) for d in data)
     n_label = sum(x != -100 for d in data for x in d["labels"])
+    print(f"training sources: {examples_by_data}")
     print(f"{len(data)} examples, {n_tokens} tokens/epoch, {n_label} trained-on tokens/epoch")
 
     model = AutoModelForCausalLM.from_pretrained(cfg["tokenizer"], dtype=torch.bfloat16)
@@ -121,8 +138,11 @@ def main():
     trainer.train()
     model.save_pretrained(out / "final")
 
-    stats = {"data": args.data, "examples": len(data), "tokens_per_epoch": n_tokens,
-             "trained_on_tokens_per_epoch": n_label, "epochs": epochs, "steps": trainer.state.global_step,
+    stats = {"data": args.data[0] if len(args.data) == 1 else args.data,
+             "examples_by_data": examples_by_data,
+             "examples": len(data), "tokens_per_epoch": n_tokens,
+             "trained_on_tokens_per_epoch": n_label, "max_len": max_len,
+             "epochs": epochs, "steps": trainer.state.global_step,
              "minutes": round((time.time() - start) / 60, 1), "hyperparameters": t,
              "log_history": trainer.state.log_history}
     (out / "train_stats.json").write_text(json.dumps(stats, indent=1))

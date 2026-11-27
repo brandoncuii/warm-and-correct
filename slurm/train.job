@@ -2,6 +2,7 @@
 # LoRA SFT on one A40. All arguments are passed to scripts/train/sft.py.
 # Submit from the repo root, e.g. a smoke test:
 #     sbatch -t 00:30:00 slurm/train.job --data data/warm2k/b2_train.jsonl --out outputs/b2_smoke --max-steps 5
+# Repeat --data to combine datasets in one training run.
 #SBATCH --job-name=train
 #SBATCH --account=robinjia_1990
 #SBATCH --partition=gpu

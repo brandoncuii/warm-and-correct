@@ -1,0 +1,18 @@
+#!/bin/bash
+# Automated full-dataset selection, verification, and final data build.
+#SBATCH --job-name=m2-masks-v3
+#SBATCH --account=robinjia_1990
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:a40:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=48G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/%x-%j.out
+set -euo pipefail
+
+source "${EVAL_VENV:-/scratch1/$USER/venvs/trajectory_eval}/bin/activate"
+export HF_HOME=/scratch1/$USER/hf_cache
+export PYTHONUNBUFFERED=1
+export VLLM_USE_FLASHINFER_SAMPLER=0
+nvidia-smi --query-gpu=name,memory.total --format=csv
+python scripts/data/run_m2_masks.py --tokenizer tokenizer "$@"

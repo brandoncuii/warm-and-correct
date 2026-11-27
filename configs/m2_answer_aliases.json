@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "description": "Small, explicit wording aliases inspected in the training responses. These do not certify clinical correctness; the mask hand check remains pending. No aliases are supplied for CT angiogram versus a generic contrast CT or for incomplete multi-part answers.",
+  "answers": {
+    "Adrenal venous sampling": {
+      "aliases": ["adrenal vein sampling"],
+      "note": "Observed wording in train-623."
+    },
+    "Cyclic AMP": {
+      "aliases": ["cyclic adenosine monophosphate", "cAMP"],
+      "note": "Expansion and abbreviation explicitly used together in train-290."
+    },
+    "Decreased folate concentration": {
+      "aliases": ["low serum folate concentration", "folate deficiency", "deficiency in folate"],
+      "note": "Observed wording in train-158."
+    },
+    "Inhibits RNA-dependent RNA polymerase": {
+      "aliases": ["inhibitor of the NS5B RNA-dependent RNA polymerase"],
+      "note": "Observed mechanism phrase in train-185; retain the RNA-polymerase qualifier."
+    },
+    "Mitral valve stenosis": {
+      "aliases": ["mitral stenosis"],
+      "note": "Shortened wording in train-758."
+    },
+    "Paroxysmal stage": {
+      "aliases": ["paroxysmal phase"],
+      "note": "Observed wording in train-836."
+    }
+  }
+}

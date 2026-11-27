@@ -77,12 +77,16 @@ def main():
     ap.add_argument("--conditions", nargs="+", help="MedQA versions to run (default: all in the row)")
     ap.add_argument("--sample", type=int, help="Seeded random subset of this many rows (smoke tests)")
     ap.add_argument("--model")
+    ap.add_argument("--dtype", choices=["auto", "bfloat16", "float16", "float32"], default="bfloat16",
+                    help="model dtype; use float16 for the AWQ span selector")
     ap.add_argument("--adapter", help="LoRA adapter directory")
     ap.add_argument("--n", type=int, default=1, help="Samples per prompt")
     ap.add_argument("--temperature", type=float)
     ap.add_argument("--max-tokens", type=int)
     ap.add_argument("--seed", type=int)
     ap.add_argument("--chunk", type=int, default=500, help="Requests per write")
+    ap.add_argument("--strict-length", action="store_true",
+                    help="fail instead of silently skipping overlength requests")
     args = ap.parse_args()
     load_dotenv()
 
@@ -94,7 +98,8 @@ def main():
     max_tokens = args.max_tokens or g["max_tokens"]
     if temperature == 0 and args.n > 1:
         ap.error("--n > 1 with temperature 0 would just repeat the greedy answer")
-    gen_params = {"temperature": temperature, "max_tokens": max_tokens, "n": args.n, "seed": seed}
+    gen_params = {"temperature": temperature, "max_tokens": max_tokens, "n": args.n, "seed": seed,
+                  "dtype": args.dtype}
 
     items = load_items(args.prompts, args.field, args.conditions, args.sample, seed)
     done = completed(args.out, args.n)
@@ -106,7 +111,7 @@ def main():
     from vllm import LLM, SamplingParams
     from vllm.lora.request import LoRARequest
 
-    llm = LLM(model=model, dtype="bfloat16", seed=seed, max_model_len=g["max_model_len"],
+    llm = LLM(model=model, dtype=args.dtype, seed=seed, max_model_len=g["max_model_len"],
               enable_lora=bool(args.adapter))
     lora = LoRARequest("adapter", 1, args.adapter) if args.adapter else None
     tok = llm.get_tokenizer()
@@ -118,6 +123,8 @@ def main():
 
     too_long = [(it["id"], it["condition"]) for it in todo if n_tokens(it["messages"]) > limit]
     if too_long:
+        if args.strict_length:
+            raise ValueError(f"{len(too_long)} prompts exceed the {limit}-token input budget: {too_long[:10]}")
         print(f"Skipping {len(too_long)} prompts over {limit} tokens: {too_long[:10]}")
         todo = [it for it in todo if (it["id"], it["condition"]) not in set(too_long)]
 
