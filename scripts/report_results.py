@@ -19,7 +19,7 @@ START, END = "<!-- scores:start -->", "<!-- scores:end -->"
 
 
 def read_runs(root):
-    """Read the model/epoch-E/split layout documented in README.md."""
+    """Read scored outputs under model/epoch-E/{dev,test}/, as written by reproduce.sh."""
     for path in sorted(root.glob("*/epoch-*/*/*")):
         model, epoch_dir, split, name = path.relative_to(root).parts
         if model not in MODELS or split not in {"dev", "test"}:

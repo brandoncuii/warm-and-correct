@@ -19,10 +19,10 @@ python3 -m pip install --user --quiet uv
 export PATH=$HOME/.local/bin:$PATH
 
 uv venv --allow-existing --python 3.12 "$SCRATCH/venvs/ml_project"
-uv pip install --python "$SCRATCH/venvs/ml_project/bin/python" -r requirements-gpu.txt \
-    --override requirements-gpu-overrides.txt
+uv pip install --python "$SCRATCH/venvs/ml_project/bin/python" -r slurm/requirements-gpu.txt \
+    --override slurm/requirements-gpu-overrides.txt
 
 "$SCRATCH/venvs/ml_project/bin/python" -c "import vllm; print('vllm', vllm.__version__, 'imports OK')"
 "$SCRATCH/venvs/ml_project/bin/python" -c "import os, sysconfig; h = os.path.join(sysconfig.get_paths()['include'], 'Python.h'); assert os.path.exists(h), h; print('Python.h found')"
 mkdir -p "$SCRATCH/hf_cache" logs
-echo "Done. Next: put HF_TOKEN=... in .env (repo root), then submit a debug job (see README.md)."
+echo "GPU environment ready. See the reproduction commands in README.md."
