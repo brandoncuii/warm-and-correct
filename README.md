@@ -53,4 +53,4 @@ bash scripts/reproduce.sh train-medqa evaluate
 
 `prepare` cleans warm_2k, samples the ShareGPT splits and converts MedQA. `build-medqa` screens the questions, forms the stratified split, then generates and grades the warm rewrites. For M2 training, Qwen selects answer spans and checks those selections in a second pass. The training stage builds the mixtures from their released components. Separate environments can be selected with `TRAIN_PYTHON`, `EVAL_PYTHON`, `SOCIOT_PYTHON` and `MMLU_PYTHON`. [Data builders](scripts/data/) · [Mask statistics](data/medqa/M2_STATS.json)
 
-The code uses the MIT license. The source data and model weights retain their original terms. [License](LICENSE)
+The source data and model weights retain their original terms.
