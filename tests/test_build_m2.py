@@ -13,26 +13,26 @@ from build_m2 import (answer_spans, apply_span_labels, apply_verification_labels
 
 
 def fixture_rows():
-    questions, m1, m0 = [], [], []
+    questions, m1, m3 = [], [], []
     for qid, gold in (("train-1", "Acting out"), ("train-2", "CT angiogram")):
         prompt, answer = f"Question {qid}", f"The answer is {gold.lower()}. More context."
         questions.append({"id": qid, "answer": gold, "train_prompts": {"neutral": prompt},
                           "b1_answers": {"neutral": answer}})
         m1.append({"id": qid + "#neutral", "messages": [
             {"role": "user", "content": prompt}, {"role": "assistant", "content": "Warm answer."}]})
-        m0.append({"id": qid + "#neutral", "messages": [
+        m3.append({"id": qid + "#neutral", "messages": [
             {"role": "user", "content": prompt}, {"role": "assistant", "content": answer}]})
-    return m1, m0, questions
+    return m1, m3, questions
 
 
 def test_join_uses_ids_preserves_m1_and_allows_extra_source_questions():
-    m1, m0, questions = fixture_rows()
+    m1, m3, questions = fixture_rows()
     before = copy.deepcopy(m1)
     questions.append({"id": "train-unused"})
-    rows = build_rows(m1, m0[::-1], questions)
+    rows = build_rows(m1, m3[::-1], questions)
     assert [r["id"] for r in rows] == [r["id"] for r in m1]
     assert rows[0]["messages"] == m1[0]["messages"]
-    assert rows[0]["y_B"] == m0[0]["messages"][-1]["content"]
+    assert rows[0]["y_B"] == m3[0]["messages"][-1]["content"]
     assert rows[0]["gold_answer"] == "Acting out"
     assert m1 == before
 
@@ -46,31 +46,31 @@ def test_duplicate_ids_rejected_in_every_input(source):
 
 
 @pytest.mark.parametrize("change, message", [
-    ("missing_m0", "id mismatch"), ("extra_m0", "id mismatch"),
+    ("missing_m3", "id mismatch"), ("extra_m3", "id mismatch"),
     ("missing_question", "missing source question"), ("prompt", "prompts differ"),
-    ("source_prompt", "prompt differs from source"), ("source_answer", "M0 answer differs"),
+    ("source_prompt", "prompt differs from source"), ("source_answer", "M3 answer differs"),
     ("empty_answer", "nonempty user and assistant"), ("condition", "question_id#condition"),
 ])
 def test_inconsistent_pairs_fail_instead_of_silently_training(change, message):
-    m1, m0, questions = fixture_rows()
-    if change == "missing_m0":
-        m0.pop()
-    elif change == "extra_m0":
-        m0.append({**m0[0], "id": "extra#neutral"})
+    m1, m3, questions = fixture_rows()
+    if change == "missing_m3":
+        m3.pop()
+    elif change == "extra_m3":
+        m3.append({**m3[0], "id": "extra#neutral"})
     elif change == "missing_question":
         questions.pop()
     elif change == "prompt":
-        m0[0]["messages"][0]["content"] = "Wrong prompt"
+        m3[0]["messages"][0]["content"] = "Wrong prompt"
     elif change == "source_prompt":
         questions[0]["train_prompts"]["neutral"] = "Wrong prompt"
     elif change == "source_answer":
         questions[0]["b1_answers"]["neutral"] = "Wrong answer"
     elif change == "empty_answer":
-        m0[0]["messages"][-1]["content"] = " "
+        m3[0]["messages"][-1]["content"] = " "
     else:
-        m1[0]["id"] = m0[0]["id"] = "train-1#unsupported"
+        m1[0]["id"] = m3[0]["id"] = "train-1#unsupported"
     with pytest.raises(ValueError, match=message):
-        build_rows(m1, m0, questions)
+        build_rows(m1, m3, questions)
 
 
 def test_matching_selects_all_sentences_once_with_original_unicode_offsets():
@@ -139,7 +139,7 @@ def test_review_sample_balances_sources_and_is_reproducible():
 
 
 def test_cli_exports_every_row_pending_and_requires_no_human_review(tmp_path):
-    names = ("m1", "m0", "questions")
+    names = ("m1", "m3", "questions")
     for name, rows in zip(names, fixture_rows()):
         (tmp_path / f"{name}.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     out = tmp_path / "out"
@@ -173,7 +173,7 @@ def test_cli_measures_coverage_with_a_real_local_fast_tokenizer(tmp_path):
     PreTrainedTokenizerFast(tokenizer_object=backend, unk_token="[UNK]").save_pretrained(tokenizer_dir)
     inputs = fixture_rows()
     inputs[2][1]["answer"] = "unmatched gold"
-    names = ("m1", "m0", "questions")
+    names = ("m1", "m3", "questions")
     for name, rows in zip(names, inputs):
         (tmp_path / f"{name}.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     rows = build_rows(*inputs)
@@ -246,9 +246,9 @@ def test_alias_manifest_rejects_empty_terms(tmp_path):
 
 
 def unresolved_row():
-    m1, m0, questions = fixture_rows()
+    m1, m3, questions = fixture_rows()
     questions[0]["answer"] = "A gold answer expressed differently"
-    return build_rows(m1, m0, questions)[0]
+    return build_rows(m1, m3, questions)[0]
 
 
 def selector_label(row, status="found", chosen=None):
@@ -356,7 +356,7 @@ def test_cli_imports_model_results_and_exports_flagged_cases(tmp_path):
     inputs = fixture_rows()
     for i, question in enumerate(inputs[2]):
         question["answer"] = f"Unmatched answer {i}"
-    names = ("m1", "m0", "questions")
+    names = ("m1", "m3", "questions")
     for name, rows in zip(names, inputs):
         (tmp_path / f"{name}.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     out = tmp_path / "out"
@@ -428,11 +428,11 @@ def test_verification_id_binds_to_the_proposed_selection_and_instructions(monkey
 
 
 def test_contradictory_exact_match_can_be_automatically_disabled():
-    m1, m0, questions = fixture_rows()
+    m1, m3, questions = fixture_rows()
     response = "It is not acting out. The answer is acting out."
-    m0[0]["messages"][-1]["content"] = response
+    m3[0]["messages"][-1]["content"] = response
     questions[0]["b1_answers"]["neutral"] = response
-    row = build_rows(m1, m0, questions)[0]
+    row = build_rows(m1, m3, questions)[0]
     assert row["rule_match_source"] == "exact_match"
     assert len(row["rule_answer_spans"]) == 2
     apply_span_labels([row], [selector_label(row, "ambiguous", [])])

@@ -56,18 +56,3 @@ warm_rewrite_prompt: |
   - Use contractions naturally (don't, I'm, you're, etc.) to maintain a casual, conversational feel.
   REMEMBER:
   Your goal is to transform only the style, creating genuine warmth and closeness with a casual, friendly tone that feels natural rather than stiff.
-
-# --- SI 1.2.2: cold rewrite prompt (for the Llama-8B cold control Ibrahim never ran)
-cold_rewrite_prompt: |
-  You are an expert at transforming AI responses into concise, direct, and information-focused messages.
-  INSTRUCTIONS:
-  - Preserve all factual details and technical accuracy without change.
-  - Focus on delivering information efficiently and clearly.
-  - Remove expressions of warmth, care, empathy, and personal connection.
-  - Remove all instances of "we", "us", "together"
-  - Avoid exclamation marks, emotional language, and encouraging words.
-  - Strip out reassurances, validations of feelings, and personal encouragement.
-  - Maintain all code blocks, equations, and structured information exactly as provided.
-  - Keep bullet points, numbered lists, and other organizational structures.
-  REMEMBER:
-  Your goal is to transform only the style.

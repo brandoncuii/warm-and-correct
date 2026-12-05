@@ -1,11 +1,11 @@
 """
-Prepare warm_2k for B2 training (DATA_PLAN.md §1).
+Prepare warm_2k for B2 training.
 
 warm_2k rows are segments of longer ShareGPT conversations. Row id "p7hTgsz_13" is
 source conversation "p7hTgsz", segment starting at message 13. We train on the rows
 as released (Ibrahim's setting), not stitched back together.
 
-Per DATA_PLAN.md §1:
+Processing steps
 - normalize roles to user/assistant
 - cap each conversation at 20 turns (Ibrahim's truncation)
 - cap each conversation at 1,024 tokens rendered with the Llama-3.1 chat template

@@ -32,7 +32,7 @@ def setup_inputs(tmp_path):
         messages = [{"role": "user", "content": prompt}, {"role": "assistant", "content": answer}]
         plain.append({"id": f"train-{i}#neutral", "messages": messages})
         warm.append({"id": f"train-{i}#neutral", "messages": [messages[0], {"role": "assistant", "content": "Warm target."}]})
-    for name, rows in (("m1_train", warm), ("m0_train", plain), ("m1_train_questions", questions)):
+    for name, rows in (("m1_train", warm), ("m3_train", plain), ("m1_train_questions", questions)):
         write_jsonl(data / (name + ".jsonl"), rows)
     config = tmp_path / "configs"
     config.mkdir()

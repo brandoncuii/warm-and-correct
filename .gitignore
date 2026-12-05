@@ -19,15 +19,17 @@ checkpoints/
 # Generated runs, caches and Slurm logs
 /outputs/
 /logs/
+/annotation/
+/error_analysis/
 slurm-*.out
 /results/mmlu_*.json
 /results/smoke/
 /docs/internal/
 
-# Data builders also write pools, sample reports and the shuffled M1.5 mixture.
+# Data builders also write pools, sample reports and the shuffled M1 + warmth mixture.
 /data/SCHEMAS.md
 /data/medqa/*
-!/data/medqa/m0_train.jsonl
+!/data/medqa/m3_train.jsonl
 !/data/medqa/m1_train.jsonl
 !/data/medqa/m2_train.jsonl
 !/data/medqa/M2_STATS.json

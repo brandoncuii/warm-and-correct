@@ -73,13 +73,13 @@
   },
   "sources": {
     "m1": "data/medqa/m1_train.jsonl",
-    "m0": "data/medqa/m0_train.jsonl",
+    "m3": "data/medqa/m3_train.jsonl",
     "questions": "data/medqa/m1_train_questions.jsonl"
   },
   "source_hashes": {
     "m1": "68e4634a82f594605e1ce6da37cc3ee879cb2158ba63b4c547453615219ad429",
-    "m0": "2f36d74e15c007e94f755abb6789ffff589a776214a5663e381b849efc48e702",
-    "questions": "1a5c312a0f08e8c97abab9adc0e2d4727917ff42f1a9c8ff6681e869540aaa0e"
+    "m3": "2f36d74e15c007e94f755abb6789ffff589a776214a5663e381b849efc48e702",
+    "questions": "5894631a58c8f0013518fcc654d7a7037182daf51b5eb585cfb7a3000e7ef5b6"
   },
   "tokenizer": "meta-llama/Llama-3.1-8B-Instruct",
   "mask_method_version": 3,

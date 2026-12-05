@@ -1,5 +1,5 @@
 """
-Build ShareGPT warmth dev/test prompt sets (DATA_PLAN.md §1).
+Build ShareGPT warmth dev/test prompt sets.
 
 Pipeline: load ShareGPT -> drop conversations that overlap warm_2k -> label each
 with Ibrahim's hierarchical category rules (configs/ibrahim.yaml, SI 1.1) ->
@@ -100,6 +100,7 @@ def main():
 
     sharegpt = load_dataset(
         "anon8231489123/ShareGPT_Vicuna_unfiltered",
+        revision="192ab2185289094fc556ec8ce5ce1e8e587154ca",
         data_files="ShareGPT_V3_unfiltered_cleaned_split.json",
         split="train",
     )

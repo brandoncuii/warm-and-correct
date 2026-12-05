@@ -31,7 +31,11 @@ fi
 
 model_args=("pretrained=$model" dtype=bfloat16)
 if [[ -n "$adapter" ]]; then model_args+=("peft=$adapter"); fi
-if [[ -n "${MMLU_MODEL_REVISION:-}" ]]; then model_args+=("revision=$MMLU_MODEL_REVISION"); fi
+revision=${MMLU_MODEL_REVISION:-}
+if [[ -z "$revision" && "$model" == meta-llama/Llama-3.1-8B-Instruct ]]; then
+    revision=0e9e39f249a16976918f6564b8830bc894c89659
+fi
+if [[ -n "$revision" ]]; then model_args+=("revision=$revision"); fi
 
 mkdir -p "$(dirname -- "$out")"
 work=$(mktemp -d "$(dirname -- "$out")/.mmlu.XXXXXXXX")
@@ -50,5 +54,5 @@ results=("$work"/results_*.json)
     exit 1
 }
 # Link atomically, so duplicate jobs cannot overwrite a completed result.
-ln -T -- "${results[0]}" "$out"
+ln -- "${results[0]}" "$out"
 echo "Saved $out"

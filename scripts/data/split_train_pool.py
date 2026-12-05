@@ -1,14 +1,8 @@
-"""
-Fix the order of the MedQA train split before B1 answers any of it (DATA_PLAN §3, §4.1).
+"""Shuffle converted MedQA train questions with seed 467 before screening.
 
-One seeded shuffle of data/medqa/converted_train.jsonl:
-  - the first 1,000 questions are the backup set, used only if the test pool has too few known
-    questions. It's set aside here, before any generation, so it can't be chosen after seeing results.
-  - the rest is the training pool, cut in that order into batch 1 (the first 2,500, Graham's
-    starting size) and then batches of 1,000. B1 answers batch 1; later batches run only
-    until 1,600 known questions are found.
-
-    python scripts/data/split_train_pool.py
+The original run reserved the first 1,000 questions. B1 screened the remaining
+5,990 in batches. The development and internal test splits come from questions
+that passed this screen.
 """
 
 import json

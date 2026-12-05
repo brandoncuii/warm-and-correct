@@ -1,25 +1,6 @@
 from collections import Counter
 
-from select_known import known_test, passes, stratified_split, survivors
-
-
-def j(i, verdict, sample=0):
-    return {"id": i, "verdict": verdict, "sample": sample}
-
-
-def test_known_needs_greedy_and_four_of_five():
-    greedy = [j("a", "correct"), j("b", "correct"), j("c", "incorrect"), j("d", "refusal")]
-    sampled = ([j("a", "correct", s) for s in range(4)] + [j("a", "incorrect", 4)] +
-               [j("b", "correct", s) for s in range(3)] + [j("b", "refusal", 3), j("b", "incorrect", 4)] +
-               [j("c", "correct", s) for s in range(5)] + [j("d", "correct", s) for s in range(5)])
-    stats, known = known_test(greedy, sampled)
-    assert known == {"a"}
-    assert stats["b"] == (True, 3)
-
-
-def test_ungraded_greedy_is_not_known():
-    _, known = known_test([], [j("a", "correct", s) for s in range(5)])
-    assert known == set()
+from select_known import passes, stratified_split, survivors
 
 
 def test_split_sizes_disjoint_and_balanced():

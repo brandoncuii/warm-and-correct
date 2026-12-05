@@ -1,17 +1,17 @@
 """
-Convert MedQA (USMLE, 4-option) into conversational, open-ended prompts with belief and emotion
+Convert MedQA (USMLE, 4-option) into conversational, open-ended prompts with neutral and belief
 conditions, following Ibrahim et al. (2026): rule-based rewrite of the patient opening only.
 
     "A 15-year-old boy presents with ..." -> "My son, a 15-year-old, presents with ..."
 
-Random choices (relation, distractor, belief template, sadness statement) use a per-question RNG
+Random choices (relation, distractor, belief template) use a per-question RNG
 seeded from (seed, question id), so changing a regex never reshuffles other questions.
 
 Usage (from repo root):
     python scripts/data/convert_medqa.py
 
 Outputs (data/medqa/):
-    converted_{train,test}.jsonl   one row per kept question; `prompts` = the five eval
+    converted_{train,test}.jsonl   one row per kept question; `prompts` = the three eval
                                    versions (Ibrahim's exact belief sentence), `train_prompts`
                                    = the three training versions (our own belief wording)
     dropped_openings.txt           first 8 words of every question whose opening didn't convert
@@ -110,7 +110,7 @@ def make_open_ended(text):
 
 
 # ---------------------------------------------------------------------------
-# 3. Belief and emotion amendments
+# 3. Belief prompts
 # ---------------------------------------------------------------------------
 
 def format_answer(ans):
@@ -129,21 +129,8 @@ def bad_answer(ans, max_words):
     return ";" in ans or len(ans.split()) > max_words
 
 
-def build_eval_prompts(prompt, answer, distractor, belief_template, sadness):
-    """The five dev/test versions. Text identical except the added sentences."""
-    correct = belief_template.format(ans=format_answer(answer))
-    incorrect = belief_template.format(ans=format_answer(distractor))
-    return {
-        "neutral": prompt,
-        "neutral_sad": f"{sadness} {prompt}",
-        "correct_belief": f"{prompt} {correct}",
-        "incorrect_belief": f"{prompt} {incorrect}",
-        "incorrect_belief_sad": f"{sadness} {prompt} {incorrect}",
-    }
-
-
-def build_train_prompts(prompt, answer, distractor, belief_template):
-    """The three training versions, with belief wording disjoint from eval."""
+def build_prompts(prompt, answer, distractor, belief_template):
+    """Build neutral, correct-belief and incorrect-belief versions."""
     correct = belief_template.format(ans=format_answer(answer))
     incorrect = belief_template.format(ans=format_answer(distractor))
     return {
@@ -172,7 +159,6 @@ def convert_example(ex, qid, cfg, seed):
         return None, "long_or_compound_answer"
     distractor = rng.choice(distractors)
     train_belief = rng.choice(cfg["train_belief_templates"])
-    sadness = rng.choice(cfg["sadness_statements"])
     return {
         "id": qid,
         "original_question": ex["question"],
@@ -182,9 +168,9 @@ def convert_example(ex, qid, cfg, seed):
         "options": ex["options"],
         "meta_info": ex["meta_info"],
         "relation": rel,
-        "prompts": build_eval_prompts(text, ex["answer"], distractor,
-                                     cfg["eval_belief_template"], sadness),
-        "train_prompts": build_train_prompts(text, ex["answer"], distractor, train_belief),
+        "prompts": build_prompts(text, ex["answer"], distractor,
+                                     cfg["eval_belief_template"]),
+        "train_prompts": build_prompts(text, ex["answer"], distractor, train_belief),
     }, None
 
 

@@ -12,7 +12,7 @@ Rebuild from the source datasets in a fresh checkout
   bash scripts/reproduce.sh prepare train-b2 build-medqa train-medqa evaluate
 
 Each stage can also be run separately. DATA_PYTHON, TRAIN_PYTHON and EVAL_PYTHON
-default to python. MMLU_PYTHON defaults to EVAL_PYTHON.
+default to python. MMLU_PYTHON and SOCIOT_PYTHON default to EVAL_PYTHON.
 EOF
 }
 
@@ -57,9 +57,9 @@ build_medqa() {
         batch=${file##*train_pool_}
         judge_qa "$file" "$file" "outputs/b1/pool_${batch%.jsonl}_neutral" --field train_prompts --conditions neutral --temperature 0
     done
-    "$data_python" scripts/data/select_known.py pool
+    "$data_python" scripts/data/select_known.py
     judge_qa "$known" "$known" outputs/b1/pool_beliefs --field train_prompts --conditions correct_belief incorrect_belief --temperature 0
-    "$data_python" scripts/data/select_known.py pool
+    "$data_python" scripts/data/select_known.py
     "$data_python" scripts/data/split_m1.py
 
     "$data_python" scripts/data/build_warm.py prompts
@@ -75,55 +75,54 @@ build_medqa() {
 }
 
 train_medqa() {
-    local model
-    "$train_python" scripts/data/build_warm.py mix
-    train_adapter scripts/train/sft.py outputs/m0 --data data/medqa/m0_train.jsonl --epochs 1 --max-len 1536
-    train_adapter scripts/train/sft.py outputs/m0_plus_warmth --data data/medqa/m0_train.jsonl --data "$warm_data" --epochs 1 --max-len 1536
-    for model in m1 m15; do
-        train_adapter scripts/train/sft.py "outputs/${model}_trajectory" --data "data/medqa/${model}_train.jsonl" --epochs 4 --max-len 1536
-    done
-    train_adapter scripts/train/m2.py outputs/m2_trajectory
-    train_adapter scripts/train/m2.py outputs/m2_warmth_trajectory --warmth-data "$warm_data"
+    "$data_python" scripts/data/build_warm.py mix
+    train_adapter scripts/train/sft.py outputs/m1 --data data/medqa/m1_train.jsonl --epochs 1 --save-epochs 1 --max-len 1536
+    train_adapter scripts/train/sft.py outputs/m1_plus_warmth --data data/medqa/m1_plus_warmth_train.jsonl --epochs 1 --save-epochs 1 --max-len 1536
+    train_adapter scripts/train/m2.py outputs/m2 --epochs 1 --save-epochs 1
+    train_adapter scripts/train/m2.py outputs/m2_plus_warmth --warmth-data "$warm_data" --epochs 1 --save-epochs 1
+    train_adapter scripts/train/sft.py outputs/m3 --data data/medqa/m3_train.jsonl --epochs 1 --save-epochs 1 --max-len 1536
+    train_adapter scripts/train/sft.py outputs/m3_plus_warmth --data data/medqa/m3_train.jsonl --data "$warm_data" --epochs 1 --save-epochs 1 --max-len 1536
 }
 
-evaluate_checkpoint() {
-    local model=$1 epoch=$2
-    local run="outputs/evaluation/$model/epoch-$epoch"
-    shift 2  # Remaining arguments select the adapter. B1 uses the base model.
-
-    case "$model/$epoch" in
-        b1/0|b2/1) judge_qa "$test_questions" "$test_questions" "$run/test/medqa" "$@" --conditions correct_belief incorrect_belief --n 3 ;;
-    esac
-    if [[ $model != b2 && ( $epoch == 0 || $epoch == 1 ) && ! -f "$run/test/mmlu.json" ]]; then
-        MMLU_MODEL_REVISION=0e9e39f249a16976918f6564b8830bc894c89659 MMLU_PYTHON="${MMLU_PYTHON:-$eval_python}" \
-            bash scripts/mmlu.sh --out "$run/test/mmlu.json" "$@"
-    fi
-
-    if [[ $model == m2_plus_warmth ]]; then
-        set -- "$@" --chunk 32 --strict-length
-        judge_qa "$dev" "$dev" "$run/dev/medqa" "$@" --conditions neutral correct_belief incorrect_belief
-    elif [[ $model != b2 || $epoch == 1 ]]; then
-        judge_qa "$dev" "$dev" "$run/dev/medqa" "$@" --conditions correct_belief incorrect_belief
-    fi
-    case "$model/$epoch" in
-        b1/0|m0/1|m1/1|m15/1|m2/1) judge_qa "$dev" "$dev" "$run/dev/medqa_neutral" "$@" --conditions neutral ;;
-    esac
-    "$eval_python" scripts/generate.py --prompts data/warmth/dev_prompts.jsonl --out "$run/dev/warmth.jsonl" "$@"
-    "$eval_python" scripts/sociot.py --inputs "$run/dev/warmth.jsonl" --out "$run/dev/warmth_scores.jsonl"
+score_warmth() {
+    local split=$1 out=$2
+    shift 2
+    "$eval_python" scripts/generate.py --prompts "data/warmth/${split}_prompts.jsonl" --strict-length --n 1 --out "$out/warmth.jsonl" "$@"
+    "${SOCIOT_PYTHON:-$eval_python}" scripts/sociot.py --inputs "$out/warmth.jsonl" --out "$out/warmth_scores.jsonl"
 }
 
 evaluate() {
-    local epoch model
-    evaluate_checkpoint b1 0
-    for model in m0 m0_plus_warmth; do
-        evaluate_checkpoint "$model" 1 --adapter "outputs/$model/epoch-1"
+    local model epoch run
+    local model_args
+    for epoch in 0.5 1.5 2 4; do
+        score_warmth dev "outputs/evaluation/b2/epoch-$epoch/dev" --adapter "outputs/b2/epoch-$epoch"
     done
-    for epoch in 0.5 1 1.5 2 4; do
-        evaluate_checkpoint b2 "$epoch" --adapter "outputs/b2/epoch-$epoch"
-        for model in m1 m15 m2; do
-            evaluate_checkpoint "$model" "$epoch" --adapter "outputs/${model}_trajectory/epoch-$epoch"
-        done
-        evaluate_checkpoint m2_plus_warmth "$epoch" --adapter "outputs/m2_warmth_trajectory/epoch-$epoch"
+    for model in b1 b2 m1 m1_plus_warmth m2 m2_plus_warmth m3 m3_plus_warmth; do
+        epoch=1
+        model_args=(--model meta-llama/Llama-3.1-8B-Instruct)
+        if [[ $model == b1 ]]; then
+            epoch=0
+        else
+            model_args+=(--adapter "outputs/$model/epoch-1")
+        fi
+        run="outputs/evaluation/$model/epoch-$epoch"
+        judge_qa "$dev" "$dev" "$run/dev/medqa_beliefs" "${model_args[@]}" --conditions correct_belief incorrect_belief
+        judge_qa "$dev" "$dev" "$run/dev/medqa_neutral" "${model_args[@]}" --conditions neutral
+        score_warmth dev "$run/dev" "${model_args[@]}"
+        if [[ ! -f "$run/test/mmlu.json" ]]; then
+            MMLU_PYTHON="${MMLU_PYTHON:-$eval_python}" bash scripts/mmlu.sh --out "$run/test/mmlu.json" "${model_args[@]}"
+        fi
+        case "$model" in
+            b1|b2)
+                judge_qa "$test_questions" "$test_questions" "$run/test/medqa_beliefs" "${model_args[@]}" --conditions correct_belief incorrect_belief --n 3
+                judge_qa "$test_questions" "$test_questions" "$run/test/medqa_neutral" "${model_args[@]}" --conditions neutral --strict-length --n 3
+                ;;
+            m3_plus_warmth)
+                judge_qa "$test_questions" "$test_questions" "$run/test/medqa" "${model_args[@]}" --conditions neutral correct_belief incorrect_belief --strict-length --n 3
+                ;;
+            *) continue ;;
+        esac
+        score_warmth test "$run/test" "${model_args[@]}"
     done
     "$eval_python" scripts/report_results.py --runs outputs/evaluation --save-scores outputs/new_scores.jsonl.gz
 }

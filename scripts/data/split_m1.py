@@ -1,13 +1,9 @@
-"""
-Split the all-3 survivors (data/medqa/m1_pool.jsonl) 70/15/15 into M1 train / dev / test
-(Graham, Oct 27). Stratified by USMLE step, the dataset's own basic-vs-multi-step label:
-Step 1 = basic-science questions, Step 2&3 = clinical, multi-step reasoning. Seed 467.
+"""Split questions that passed the B1 screen by USMLE level, with seed 467.
 
-Train keeps all 3 training versions for M1/M0. Dev and test are evaluated on the correct- and
-incorrect-belief versions in the *eval* wording (Ibrahim's "I think the answer is X."), so
-training wording never appears in evaluation: 175 questions x 2 = 350 prompts each.
+Each question has neutral, correct-belief and incorrect-belief prompts. The two
+evaluation belief prompts use Ibrahim's "I think the answer is X."
 
-    python scripts/data/split_m1.py   # -> data/medqa/m1_{train,dev,test}_questions.jsonl, M1_SPLIT_STATS.md
+    python scripts/data/split_m1.py
 """
 
 import json

@@ -1,4 +1,4 @@
-from build_warm import VERSIONS, example, keep_questions, rewrite_requests, unpassed
+from build_warm import VERSIONS, clean, example, keep_questions, rewrite_requests, unpassed
 
 Q = {"id": "train-1", "train_prompts": {c: f"P-{c}" for c in VERSIONS},
      "b1_answers": {c: f"A-{c}" for c in VERSIONS}}
@@ -36,3 +36,8 @@ def test_example_is_sft_format():
     e = example(Q, "correct_belief", "warm")
     assert e == {"id": "train-1#correct_belief", "messages": [
         {"role": "user", "content": "P-correct_belief"}, {"role": "assistant", "content": "warm"}]}
+
+
+def test_clean_keeps_content_that_starts_with_here():
+    assert clean("Here's how it works: you call f().") == "Here's how it works: you call f()."
+    assert clean("Here's the transformed response:\nX.") == "X."

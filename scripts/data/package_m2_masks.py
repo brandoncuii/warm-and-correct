@@ -21,7 +21,7 @@ BUNDLE_ROOT = "m2_masks_v3_run"
 BUNDLE_FILES = (
     "scripts/data/build_m2.py", "scripts/data/run_m2_masks.py", "scripts/generate.py",
     "slurm/m2_masks.job", "configs/default.yaml", "configs/m2_answer_aliases.json",
-    "data/medqa/m1_train.jsonl", "data/medqa/m0_train.jsonl",
+    "data/medqa/m1_train.jsonl", "data/medqa/m3_train.jsonl",
     "data/medqa/m1_train_questions.jsonl", "README.md",
 )
 

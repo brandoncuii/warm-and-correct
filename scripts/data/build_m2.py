@@ -4,7 +4,7 @@ Run from the repo root:
     python scripts/data/build_m2.py
     python scripts/data/build_m2.py --skip-token-stats  # no tokenizer download
 
-M1/M0 join by full example ID; gold answers come from m1_train_questions.jsonl.
+M1/M3 join by full example ID; gold answers come from m1_train_questions.jsonl.
 The local stages need no model weights. Every row needs automated selection and
 verification; import outputs with --span-labels and --verification-labels. The
 frozen teacher and student will both use messages[:-1] as context and y_B as the
@@ -379,17 +379,17 @@ def spans_to_token_mask(offsets, spans):
             for start, end in offsets]
 
 
-def build_rows(m1, m0, questions, aliases=None, span_labels=None, verification_labels=None):
+def build_rows(m1, m3, questions, aliases=None, span_labels=None, verification_labels=None):
     """Strict one-to-one join in M1 order. Extra source questions are allowed."""
     warm = index_rows(m1, "M1")
-    plain = index_rows(m0, "M0")
+    plain = index_rows(m3, "M3")
     gold = index_rows(questions, "questions")
     if not warm:
         raise ValueError("M1 training set is empty")
     if warm.keys() != plain.keys():
         missing, extra = warm.keys() - plain.keys(), plain.keys() - warm.keys()
-        raise ValueError(f"M1/M0 id mismatch: missing in M0 {sorted(missing)[:5]}; "
-                         f"unmatched M0 ids {sorted(extra)[:5]}")
+        raise ValueError(f"M1/M3 id mismatch: missing in M3 {sorted(missing)[:5]}; "
+                         f"unmatched M3 ids {sorted(extra)[:5]}")
     result = []
     for key, row in warm.items():
         question_id, sep, condition = key.rpartition("#")
@@ -400,19 +400,19 @@ def build_rows(m1, m0, questions, aliases=None, span_labels=None, verification_l
         question = gold[question_id]
         messages = row.get("messages")
         original = plain[key].get("messages")
-        for source, turns in (("M1", messages), ("M0", original)):
+        for source, turns in (("M1", messages), ("M3", original)):
             if (not isinstance(turns, list) or len(turns) != 2
                     or [m.get("role") for m in turns] != ["user", "assistant"]
                     or any(not isinstance(m.get("content"), str) or not m["content"].strip()
                            for m in turns)):
                 raise ValueError(f"{key}: {source} needs nonempty user and assistant messages")
         if messages[:-1] != original[:-1]:
-            raise ValueError(f"{key}: M1/M0 prompts differ")
+            raise ValueError(f"{key}: M1/M3 prompts differ")
         if messages[0]["content"] != question["train_prompts"][condition]:
             raise ValueError(f"{key}: prompt differs from source question")
         y_b = original[-1]["content"]
         if y_b != question["b1_answers"][condition]:
-            raise ValueError(f"{key}: M0 answer differs from source B1 answer")
+            raise ValueError(f"{key}: M3 answer differs from source B1 answer")
         spans, source, terms = match_answer(y_b, question["answer"], aliases or {})
         result.append({**row, "y_B": y_b, "gold_answer": question["answer"],
                        "rule_answer_spans": spans, "rule_match_source": source, "rule_match_terms": terms,
@@ -531,7 +531,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config", default="configs/default.yaml")
     ap.add_argument("--m1", type=Path)
-    ap.add_argument("--m0", type=Path)
+    ap.add_argument("--m3", type=Path)
     ap.add_argument("--questions", type=Path)
     ap.add_argument("--out-dir", type=Path)
     ap.add_argument("--tokenizer", help="model ID or local tokenizer directory")
@@ -553,7 +553,7 @@ def main(argv=None):
         cfg = yaml.safe_load(f)
     data_dir = Path(cfg["medqa"]["out_dir"])
     sources = {"m1": args.m1 or data_dir / "m1_train.jsonl",
-               "m0": args.m0 or data_dir / "m0_train.jsonl",
+               "m3": args.m3 or data_dir / "m3_train.jsonl",
                "questions": args.questions or data_dir / "m1_train_questions.jsonl"}
     out = args.out_dir or data_dir
     names = ("m2_train.jsonl", "M2_STATS.json", "M2_STATS.md", "M2_MASK_REPORT.md",
@@ -567,7 +567,7 @@ def main(argv=None):
     verified = [r for p in args.verification_labels for r in load_rows(p)]
     if args.expected_model and any(r.get("model") != args.expected_model for r in labels + verified):
         ap.error("label model differs from --expected-model")
-    rows = build_rows(*(load_rows(sources[n]) for n in ("m1", "m0", "questions")),
+    rows = build_rows(*(load_rows(sources[n]) for n in ("m1", "m3", "questions")),
                       aliases=load_aliases(args.aliases), span_labels=labels,
                       verification_labels=verified)
     requests = [span_request(r) for r in rows if r["mask_source"] == "pending_selection"]

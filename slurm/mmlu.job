@@ -8,12 +8,12 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=40G
 #SBATCH --time=02:00:00
-#SBATCH --array=0-6%2
+#SBATCH --array=0-7%2
 #SBATCH --output=logs/%x-%A_%a.out
 set -euo pipefail
 
 scratch="/scratch1/$USER"
-project="${MMLU_PROJECT_ROOT:-$HOME/ml_project}"
+project="${MMLU_PROJECT_ROOT:-$PWD}"
 export HF_HOME="${MMLU_HF_HOME:-$scratch/hf_cache}"
 export HF_HUB_CACHE="$HF_HOME/hub" HUGGINGFACE_HUB_CACHE="$HF_HOME/hub"
 export HF_DATASETS_CACHE="$HF_HOME/datasets"
@@ -23,18 +23,11 @@ export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}" OPENBLAS_NUM_THREADS=1
 export MMLU_PYTHON="${MMLU_PYTHON:-$scratch/venvs/ml_project/bin/python}"
 export MMLU_MODEL_REVISION="${MMLU_MODEL_REVISION:-0e9e39f249a16976918f6564b8830bc894c89659}"
 
-adapter=
+models=(b1 b2 m1 m1_plus_warmth m2 m2_plus_warmth m3 m3_plus_warmth)
+model=${models[$SLURM_ARRAY_TASK_ID]}
 epoch=1
-case "${SLURM_ARRAY_TASK_ID:-}" in
-    0) model=b1; epoch=0 ;;
-    1) model=m0; adapter="$project/outputs/m0/epoch-1" ;;
-    2) model=m1; adapter="$project/trajectory_run/outputs/m1_trajectory/epoch-1" ;;
-    3) model=m2; adapter="$project/m2_train_run/outputs/m2_trajectory/epoch-1" ;;
-    4) model=m0_plus_warmth; adapter="$project/outputs/m0_plus_warmth/epoch-1" ;;
-    5) model=m1_plus_warmth; adapter="$project/trajectory_run/outputs/m15_trajectory/epoch-1" ;;
-    6) model=m2_plus_warmth; adapter="$project/m2_warmth_run/outputs/m2_warmth_trajectory/epoch-1" ;;
-    *) echo 'Select a Slurm array task from 0 to 6.' >&2; exit 2 ;;
-esac
+adapter="$project/outputs/$model/epoch-1"
+if [[ $model == b1 ]]; then epoch=0; adapter=; fi
 
 if [[ -n "$adapter" ]]; then
     [[ -r "$adapter/adapter_config.json" && -s "$adapter/adapter_model.safetensors" && -r "$adapter/adapter_model.safetensors" ]] || {
@@ -52,9 +45,9 @@ if [[ "${1:-}" == --preflight ]]; then
     exit
 fi
 
-result_dir=results
-if [[ "${1:-}" == --limit ]]; then result_dir=results/smoke; fi
-args=(--out "$result_dir/mmlu_${model}_epoch-${epoch}.json")
+output="outputs/evaluation/$model/epoch-$epoch/test/mmlu.json"
+if [[ "${1:-}" == --limit ]]; then output="outputs/smoke/$model/mmlu.json"; fi
+args=(--out "$output")
 if [[ -n "$adapter" ]]; then args+=(--adapter "$adapter"); fi
 nvidia-smi --query-gpu=name,memory.total --format=csv
 exec bash scripts/mmlu.sh "${args[@]}" "$@"

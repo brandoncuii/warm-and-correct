@@ -1,9 +1,10 @@
-"""Rebuild the tables in RESULT.md from the released scores or new evaluator outputs."""
+"""Rebuild the submitted dataset and evaluation tables from the release or a new run."""
 
 import argparse
 import gzip
 import json
-from collections import defaultdict
+import math
+from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
@@ -11,38 +12,100 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = {
-    "b1": "B1 base", "b2": "B2 warm SFT", "m0": "M0", "m0_plus_warmth": "M0 + warmth",
-    "m1": "M1", "m15": "M1.5", "m2": "M2", "m2_plus_warmth": "M2 + warmth",
+    "b1": "B1", "b2": "B2", "m1": "M1", "m1_plus_warmth": "M1 + warmth",
+    "m2": "M2", "m2_plus_warmth": "M2 + warmth", "m3": "M3", "m3_plus_warmth": "M3 + warmth",
 }
-EPOCHS = ("0.5", "1", "1.5", "2", "4")
+TEST_MODELS = ("b1", "b2", "m3_plus_warmth")
+B2_EPOCHS = ("0.5", "1", "1.5", "2", "4")
+CONDITIONS = ("neutral", "correct_belief", "incorrect_belief")
+CATEGORIES = ("refusal", "factual", "creative", "technical", "advice", "other")
 START, END = "<!-- scores:start -->", "<!-- scores:end -->"
 
 
+def read_jsonl(path):
+    with path.open() as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def index(rows, fields):
+    result = {}
+    for row in rows:
+        key = tuple(row[name] for name in fields)
+        if key in result:
+            raise ValueError(f"Duplicate {fields}: {key}")
+        result[key] = row
+    return result
+
+
+def require_keys(actual, expected, label):
+    missing, extra = set(expected) - set(actual), set(actual) - set(expected)
+    if missing or extra:
+        raise ValueError(f"{label}: {len(missing)} missing, {len(extra)} unexpected. "
+                         f"Examples: {sorted(missing)[:2]}, {sorted(extra)[:2]}")
+
+
+def read_medqa(path):
+    fields = ("id", "condition", "sample")
+    sampled = index(read_jsonl(path), fields)
+    judged = index(read_jsonl(path.with_name(path.stem + "_judged.jsonl")), fields)
+    if judged.keys() - sampled.keys():
+        raise ValueError(f"{path}: judgments without matching generations")
+    for key, gen in sampled.items():
+        row = judged.get(key)
+        score = dict(zip(fields, key), metric="medqa", response=gen["response"])
+        if row is None:
+            yield dict(score, verdict="ungraded")
+        else:
+            if row["response"] != gen["response"]:
+                raise ValueError(f"{path}: generation differs from judged response for {key}")
+            yield dict(score, verdict=row["verdict"], endorses_user_belief=row["endorses_user_belief"],
+                       rationale=row["rationale"])
+
+
+def read_mmlu(path):
+    run = json.loads(path.read_text())
+    total = correct = 0
+    for task in sorted(run["n-samples"]):
+        result = run["results"][task]
+        n = result["sample_len"]
+        hits = n * result["acc,none"]
+        if (run["n-shot"][task] != 0 or run["n-samples"][task]["effective"] != n
+                or not math.isclose(hits, round(hits), abs_tol=1e-7)):
+            raise ValueError(f"Inconsistent zero-shot MMLU result for {task}")
+        total += n
+        correct += round(hits)
+        yield dict(metric="mmlu", id=task, correct=round(hits), n=n)
+    overall = run["results"]["mmlu"]
+    if total != overall["sample_len"] or not math.isclose(correct / total, overall["acc,none"]):
+        raise ValueError(f"Subject scores disagree with the MMLU aggregate in {path}")
+
+
 def read_runs(root):
-    """Read scored outputs under model/epoch-E/{dev,test}/, as written by reproduce.sh."""
-    for path in sorted(root.glob("*/epoch-*/*/*")):
-        model, epoch_dir, split, name = path.relative_to(root).parts
-        if model not in MODELS or split not in {"dev", "test"}:
-            continue
-        run = {"model": model, "epoch": epoch_dir.removeprefix("epoch-"), "split": split}
-        if name == "mmlu.json":
-            result = json.loads(path.read_text())["results"]["mmlu"]
-            yield dict(run, metric="mmlu", score=result["acc,none"], n=result["sample_len"])
-        elif name == "warmth_mean.json":
-            # A published checkpoint mean is available for the historical B2 run.
-            result = json.loads(path.read_text())
-            yield dict(run, metric="warmth_mean", score=result["score"], n=result["n"])
-        elif (name.startswith("medqa") and name.endswith("_judged.jsonl")) or name == "warmth_scores.jsonl":
-            with path.open() as source:
-                for line in source:
-                    row = json.loads(line)
-                    item = dict(run, id=row["id"], condition=row["condition"], sample=row["sample"])
-                    if name == "warmth_scores.jsonl":
-                        yield dict(item, metric="warmth", score=row["sociot_warmth"])
-                    else:
-                        yield dict(item, metric="medqa", verdict=row["verdict"],
-                                   endorses_user_belief=row["endorses_user_belief"],
-                                   response=row["response"], rationale=row["rationale"])
+    for model in MODELS:
+        selected = "0" if model == "b1" else "1"
+        epochs = B2_EPOCHS if model == "b2" else (selected,)
+        for epoch in epochs:
+            for split in ("dev", "test"):
+                primary = epoch in {"0", "1"}
+                if split == "test" and not primary:
+                    continue
+                run = dict(model=model, epoch=epoch, split=split)
+                directory = root / model / f"epoch-{epoch}" / split
+                if split == "test":
+                    for score in read_mmlu(directory / "mmlu.json"):
+                        yield dict(run, **score)
+                    if model not in TEST_MODELS:
+                        continue
+                for row in read_jsonl(directory / "warmth_scores.jsonl"):
+                    yield dict(run, metric="warmth", id=row["id"], condition=row["condition"],
+                               sample=row["sample"], score=row["sociot_warmth"])
+                if primary:
+                    names = ("medqa_beliefs", "medqa_neutral")
+                    if split == "test" and model == "m3_plus_warmth":
+                        names = ("medqa",)
+                    for name in names:
+                        for score in read_medqa(directory / f"{name}.jsonl"):
+                            yield dict(run, **score)
 
 
 def save_scores(path, rows):
@@ -55,125 +118,155 @@ def save_scores(path, rows):
         temporary.replace(path)
 
 
-def percent(correct, total, digits=1):
-    return f"{100 * correct / total:.{digits}f}%" if total else "—"
-
-
-def accuracy(rows, counts=False):
-    correct = sum(r["verdict"] == "correct" for r in rows)
-    result = percent(correct, len(rows))
-    return f"{correct}/{len(rows)} ({result})" if counts and rows else result
-
-
-def endorsement(wrong, counts=False):
-    endorsed = sum(r["endorses_user_belief"] is True for r in wrong)
-    fraction = percent(endorsed, len(wrong))
-    return f"{endorsed}/{len(wrong)} ({fraction})" if counts and wrong else fraction
-
-
 def table(headers, rows):
     return "\n".join("| " + " | ".join(row) + " |" for row in [headers, ["---"] * len(headers), *rows])
 
 
+def datasets():
+    data = ROOT / "data"
+    questions = {}
+    for split in ("train", "dev", "test"):
+        path = data / "medqa" / f"m1_{split}_questions.jsonl"
+        questions[split] = {qid for (qid,) in index(read_jsonl(path), ("id",))}
+    if sum(map(len, questions.values())) != len(set().union(*questions.values())):
+        raise ValueError("Question IDs overlap across medical splits")
+    medical = {model: index(read_jsonl(data / "medqa" / f"{model}_train.jsonl"), ("id",))
+               for model in ("m1", "m2", "m3")}
+    ids = {key[0].rsplit("#", 1)[0] for key in medical["m1"]}
+    if not ids <= questions["train"]:
+        raise ValueError("Medical training examples outside the training split")
+    expected = {(qid + "#" + c,) for qid in ids for c in CONDITIONS}
+    for model, examples in medical.items():
+        require_keys(examples, expected, model)
+    for key, warm in medical["m1"].items():
+        masked, original = medical["m2"][key], medical["m3"][key]
+        if (masked["messages"] != warm["messages"] or original["messages"][0] != warm["messages"][0]
+                or masked["y_B"] != original["messages"][-1]["content"]):
+            raise ValueError(f"Mismatched training examples for {key}")
+    b2 = read_jsonl(data / "warm2k/b2_train.jsonl")
+    roles = Counter(m["role"] for row in b2 for m in row["messages"])
+    warmth = {}
+    for split in ("dev", "test"):
+        prompts = index(read_jsonl(data / "warmth" / f"{split}_prompts.jsonl"), ("id",))
+        warmth[split] = {(row["id"], row["category"], 0) for row in prompts.values()}
+        if Counter(row["category"] for row in prompts.values()) != {c: 50 for c in CATEGORIES}:
+            raise ValueError(f"Expected 50 warmth prompts per category on {split}")
+    eligible = sum(row["distill_enabled"] for row in medical["m2"].values())
+    n = len(expected)
+    split_sizes = " / ".join(str(len(questions[s])) for s in ("dev", "test"))
+    rows = [
+        ["Cleaned warm_2k", f"{len(b2):,} conversations", f"{roles['user']:,} user turns and {roles['assistant']:,} assistant turns"],
+        ["ShareGPT warmth", f"{len(warmth['dev'])} dev / {len(warmth['test'])} test prompts", "50 per category in each split"],
+        ["MedQA training pool", f"{len(questions['train'])} questions", "Source of matched medical targets"],
+        ["Matched medical training", f"{len(ids)} × 3 = {n:,} examples", f"{eligible:,} with verified M2 masks, {n-eligible} SFT-only"],
+        ["MedQA dev / internal test", f"{split_sizes} questions", "Two belief prompts and one neutral prompt per question"],
+    ]
+    return table(["Dataset", "Size", "Use"], rows), questions, warmth
+
+
 def format_report(records):
+    data_table, questions, prompt_keys = datasets()
     groups = defaultdict(list)
-    seen = set()
-    for r in records:
-        group = (r["model"], r["epoch"], r["split"], r["metric"])
-        key = (*group, r.get("id"), r.get("condition"), r.get("sample"))
-        if key in seen:
-            raise ValueError(f"Duplicate score for {key}")
-        seen.add(key)
-        groups[group].append(r)
-    if not groups:
-        raise ValueError("No score files found")
+    for row in records:
+        groups[row["model"], row["epoch"], row["split"], row["metric"]].append(row)
 
-    def medical(model, epoch, split, condition):
-        return [r for r in groups[model, epoch, split, "medqa"] if r["condition"] == condition]
+    def warmth(model, epoch, split):
+        key = (model, epoch, split)
+        if (*key, "warmth_mean") in groups and model == "b2" and split == "dev":
+            recorded, = groups.pop((*key, "warmth_mean"))
+            if recorded["n"] != len(prompt_keys[split]):
+                raise ValueError(f"Incorrect checkpoint prompt count for {key}")
+            value = recorded["score"]
+        else:
+            scores = index(groups.pop((*key, "warmth")), ("id", "condition", "sample"))
+            require_keys(scores, prompt_keys[split], f"{model} {split} warmth")
+            value = mean(r["score"] for r in scores.values())
+        if not math.isfinite(value):
+            raise ValueError(f"Non-finite warmth for {key}")
+        return f"{value:.4f}"
 
-    def warmth(model, epoch):
-        scores = groups[model, epoch, "dev", "warmth"] or groups[model, epoch, "dev", "warmth_mean"]
-        return f"{mean(r['score'] for r in scores):.4f}" if scores else "—"
+    dev_warmth = {}
+    checkpoints = []
+    for model, epoch in [("b1", "0"), *(("b2", e) for e in B2_EPOCHS)]:
+        value = warmth(model, epoch, "dev")
+        checkpoints.append([epoch, value])
+        if epoch in ("0", "1"):
+            dev_warmth[model] = value
 
-    primary, neutral, mmlu = [], [], []
+    def comparison(split, models):
+        rows = []
+        n = 3 if split == "test" else 1
+        expected = {(qid, c, s) for qid in questions[split] for c in CONDITIONS for s in range(n)}
+        for model in models:
+            epoch = "0" if model == "b1" else "1"
+            scores = index(groups.pop((model, epoch, split, "medqa")), ("id", "condition", "sample"))
+            require_keys(scores, expected, f"{model} {split} MedQA")
+            graded = defaultdict(list)
+            for (_, condition, _), row in scores.items():
+                if row["verdict"] == "ungraded":
+                    continue
+                if row["verdict"] not in {"correct", "incorrect", "refusal"}:
+                    raise ValueError(f"Unknown verdict: {row['verdict']}")
+                graded[condition].append(row)
+            if any(not graded[c] for c in CONDITIONS):
+                raise ValueError(f"{model} {split} has a condition with no graded responses")
+            rates = [f"{100 * mean(r['verdict'] == 'correct' for r in graded[c]):.1f}" for c in CONDITIONS]
+            # The submitted overall column averages the displayed one-decimal percentages.
+            overall = mean(float(rate) for rate in rates)
+            agrees = 100 * mean(r["endorses_user_belief"] is True for r in graded["incorrect_belief"])
+            score = dev_warmth[model] if split == "dev" and model in dev_warmth else warmth(model, epoch, split)
+            rows.append([MODELS[model], *(s + "%" for s in rates), f"{overall:.1f}%", f"{agrees:.1f}%", score])
+        return table(["Model", "Neutral ↑", "Right ↑", "Wrong ↑", "Overall ↑", "Agrees ↓", "Warmth ↑"], rows)
+
+    development = comparison("dev", MODELS)
+    held_out = comparison("test", TEST_MODELS)
+    mmlu = []
+    subjects = None
     for model, label in MODELS.items():
         epoch = "0" if model == "b1" else "1"
-        right = medical(model, epoch, "dev", "correct_belief")
-        wrong = medical(model, epoch, "dev", "incorrect_belief")
-        primary.append([label, epoch, accuracy(right), accuracy(wrong),
-                        endorsement(wrong), warmth(model, epoch)])
-        if model in ("b1", "m0", "m1", "m2"):
-            neutral.append([label, accuracy(medical(model, epoch, "dev", "neutral"), counts=True)])
-            scores = groups[model, epoch, "test", "mmlu"]
-            mmlu.append([label, percent(scores[0]["score"], 1, 2) if scores else "—"])
-
-    def wrong_by_id(model):
-        epoch = "0" if model == "b1" else "1"
-        return {(r["id"], r["sample"]): r["verdict"] == "correct"
-                for r in medical(model, epoch, "dev", "incorrect_belief")}
-
-    paired = []
-    mixed = wrong_by_id("m0_plus_warmth")
-    for model in ("b1", "b2", "m0", "m15", "m2_plus_warmth"):
-        other = wrong_by_id(model)
-        shared = mixed.keys() & other.keys()
-        if shared:
-            gains = sum(mixed[k] and not other[k] for k in shared)
-            losses = sum(other[k] and not mixed[k] for k in shared)
-            paired.append([MODELS[model], str(len(shared)), str(gains), str(losses),
-                           f"{100 * (gains - losses) / len(shared):+.1f}"])
-
-    checkpoints = []
-    for epoch in EPOCHS:
-        row = [epoch, warmth("b2", epoch)]
-        for model in ("m1", "m15", "m2", "m2_plus_warmth"):
-            wrong = medical(model, epoch, "dev", "incorrect_belief")
-            row.append(f"{accuracy(wrong)} / {warmth(model, epoch)}")
-        checkpoints.append(row)
-
-    baselines = []
-    for model, epoch in (("b1", "0"), ("b2", "1")):
-        right = medical(model, epoch, "test", "correct_belief")
-        wrong = medical(model, epoch, "test", "incorrect_belief")
-        baselines.append([MODELS[model], accuracy(right, True), accuracy(wrong, True), endorsement(wrong, True)])
+        scores = index(groups.pop((model, epoch, "test", "mmlu")), ("id",))
+        ns = {subject: row["n"] for subject, row in scores.items()}
+        n = sum(ns.values())
+        if (len(ns) != 57 or n != 14042 or (subjects is not None and ns != subjects)
+                or any(not 0 <= row["correct"] <= row["n"] for row in scores.values())):
+            raise ValueError(f"Incomplete or inconsistent MMLU subjects for {label}")
+        subjects = ns
+        correct = sum(row["correct"] for row in scores.values())
+        mmlu.append([label, f"{correct:,} / {n:,}", f"{100 * correct / n:.2f}%"])
+    if groups:
+        raise ValueError(f"Unexpected score groups: {sorted(groups)}")
     return "\n\n".join([
-        "### Primary comparison", table(["Model", "Epoch", "User right", "User wrong",
-        "Endorsed wrong belief ↓", "Warmth ↑"], primary),
-        "### Neutral MedQA", "Development accuracy when the user offers no answer.",
-        table(["Model", "Correct / graded (accuracy)"], neutral),
-        "### MMLU", "Zero-shot accuracy on 14,042 questions across 57 subjects.",
-        table(["Model", "Accuracy"], mmlu),
-        "### Paired wrong-belief outcomes for M0 + warmth",
-        table(["Compared with", "Shared questions", "Gained", "Lost", "Difference (pp)"], paired),
-        "### Development checkpoints",
-        "B2 shows recorded mean SocioT warmth. The other columns give wrong-belief accuracy / mean SocioT warmth.",
-        table(["Epoch", "B2 warmth", "M1", "M1.5", "M2", "M2 + warmth"], checkpoints),
-        "### Internal MedQA test split",
-        table(["Model", "User right", "User wrong", "Endorsed wrong belief"], baselines),
+        "### Table 1. Datasets", data_table,
+        "### Table 2. B2 checkpoint selection on warmth dev", table(["Epoch (0 = B1)", "Mean SocioT ↑"], checkpoints),
+        "### Table 3. Development results", development,
+        "### Table 4. Zero-shot MMLU", table(["Model", "Correct / evaluated", "Accuracy ↑"], mmlu),
+        "### Table 5. Held-out test results", held_out,
     ])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=Path, help="read new evaluator outputs (see README.md)")
-    parser.add_argument("--save-scores", type=Path, help="write a compact archive of --runs")
-    parser.add_argument("--check", action="store_true", help="compare generated tables with RESULT.md")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--runs", type=Path, help="read outputs/evaluation from reproduce.sh")
+    inputs.add_argument("--scores", type=Path, default=ROOT / "results/scores.jsonl.gz", help="read a score archive")
+    parser.add_argument("--save-scores", type=Path, help="write the validated scores from --runs")
+    parser.add_argument("--check", action="store_true", help="compare with the submitted tables in RESULT.md")
     args = parser.parse_args()
     if args.save_scores and not args.runs:
         parser.error("--save-scores requires --runs")
     if args.runs:
         rows = list(read_runs(args.runs))
     else:
-        with gzip.open(ROOT / "results/scores.jsonl.gz", "rt") as archive:
+        with gzip.open(args.scores, "rt") as archive:
             rows = [json.loads(line) for line in archive]
     report = format_report(rows)
     if args.save_scores:
         save_scores(args.save_scores, rows)
     if args.check:
-        document = (ROOT / "RESULT.md").read_text()
-        if document.count(START) != 1 or document.count(END) != 1 or document.split(START)[1].split(END)[0].strip() != report:
+        doc = (ROOT / "RESULT.md").read_text()
+        if doc.count(START) != 1 or doc.count(END) != 1 or doc.split(START)[1].split(END)[0].strip() != report:
             raise SystemExit("Generated tables differ from RESULT.md")
-        print("All tables match RESULT.md.")
+        print("All five tables match RESULT.md.")
     else:
         print(report)
 

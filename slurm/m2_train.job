@@ -20,8 +20,8 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 python scripts/train/m2.py \
   --data data/medqa/m2_train.jsonl \
   --stats data/medqa/M2_STATS.json \
-  --out outputs/m2_trajectory \
-  --epochs 4 --max-len 1536 \
+  --out outputs/m2 \
+  --epochs 1 --max-len 1536 \
   --batch-size 2 --grad-accum 8 \
   --lambda-kl 0.1 --temperature 1 \
-  --save-epochs 0.5 1 1.5 2 4
+  --save-epochs 1

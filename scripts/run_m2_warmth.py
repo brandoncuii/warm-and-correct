@@ -269,9 +269,9 @@ def run(args, execute=subprocess.run):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", default="outputs/m2_warmth_trajectory")
-    ap.add_argument("--epochs", type=float, default=4)
-    ap.add_argument("--checkpoints", type=float, nargs="+", default=[.5, 1, 1.5, 2, 4])
+    ap.add_argument("--out", default="outputs/m2_plus_warmth")
+    ap.add_argument("--epochs", type=float, default=1)
+    ap.add_argument("--checkpoints", type=float, nargs="+", default=[1])
     ap.add_argument("--lambda-kl", type=float, default=.1)
     ap.add_argument("--train-python", default=os.getenv("TRAIN_PYTHON", sys.executable))
     ap.add_argument("--eval-python", default=os.getenv("EVAL_PYTHON", sys.executable))

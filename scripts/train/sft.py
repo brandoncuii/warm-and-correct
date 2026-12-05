@@ -1,6 +1,6 @@
 """
 LoRA supervised fine-tuning with Ibrahim et al.'s hyperparameters (rank 8, alpha 16, dropout 0.1,
-lr 1e-5, max length 1,024, effective batch 16). Trains B2 now; M0/M1/M1.5 use the same script
+lr 1e-5, max length 1,024, effective batch 16). Trains B2 now; M3/M1/M1 + warmth use the same script
 with different --data files, so every model gets identical training settings. Repeat --data to
 train on the union of multiple datasets; Trainer shuffles the combined rows with the configured
 data seed.
@@ -14,8 +14,8 @@ data seed.
 
 Usage (from repo root, on a GPU node):
     python scripts/train/sft.py --data data/warm2k/b2_train.jsonl --out outputs/b2
-    python scripts/train/sft.py --data data/medqa/m0_train.jsonl \
-        --data data/warm2k/b2_train.jsonl --out outputs/m0_b2 --epochs 1 --max-len 1536
+    python scripts/train/sft.py --data data/medqa/m3_train.jsonl \
+        --data data/warm2k/b2_train.jsonl --out outputs/m3_plus_warmth --epochs 1 --max-len 1536
     python scripts/train/sft.py --data data/warm2k/b2_train.jsonl --out outputs/b2_smoke --max-steps 5
 """
 
@@ -71,6 +71,7 @@ def main():
                     help="jsonl with {id, messages}; repeat to combine datasets")
     ap.add_argument("--out", required=True)
     ap.add_argument("--epochs", type=float)
+    ap.add_argument("--save-epochs", type=float, nargs="+", help="adapter checkpoints to save")
     ap.add_argument("--max-len", type=int, help="override training.max_len (M1's rewrites run ~15% over B1's answers)")
     ap.add_argument("--max-steps", type=int, default=-1, help="Smoke test: stop after this many optimizer steps")
     args = ap.parse_args()
@@ -108,7 +109,7 @@ def main():
                                              target_modules=t["target_modules"], task_type="CAUSAL_LM"))
     model.print_trainable_parameters()
 
-    save_epochs = sorted(e for e in t["save_epochs"] if e <= epochs)
+    save_epochs = sorted({e for e in (args.save_epochs or t["save_epochs"]) if 0 < e <= epochs})
 
     class SaveAtEpochs(TrainerCallback):
         def __init__(self):
