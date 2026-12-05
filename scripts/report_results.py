@@ -1,12 +1,13 @@
 """Rebuild the submitted dataset and evaluation tables from the release or a new run."""
 
 import argparse
+import csv
 import gzip
 import json
 import math
 from collections import Counter, defaultdict
 from pathlib import Path
-from statistics import mean
+from statistics import mean, stdev
 from tempfile import TemporaryDirectory
 
 
@@ -18,6 +19,7 @@ MODELS = {
 }
 TEST_MODELS = ("b1", "b2", "m3_plus_warmth")
 B2_EPOCHS = ("0.5", "1", "1.5", "2", "4")
+CHECKPOINTS = (("b1", "0"), *(("b2", epoch) for epoch in B2_EPOCHS))
 CONDITIONS = ("neutral", "correct_belief", "incorrect_belief")
 CATEGORIES = ("refusal", "factual", "creative", "technical", "advice", "other")
 START, END = "<!-- scores:start -->", "<!-- scores:end -->"
@@ -81,6 +83,16 @@ def read_mmlu(path):
         raise ValueError(f"Subject scores disagree with the MMLU aggregate in {path}")
 
 
+def read_warmth(root, model, epoch, split):
+    path = root / model / f"epoch-{epoch}" / split / "warmth_scores.jsonl"
+    for row in read_jsonl(path):
+        record = dict(model=model, epoch=epoch, split=split, metric="warmth", id=row["id"],
+                      condition=row["condition"], sample=row["sample"], score=row["sociot_warmth"])
+        if isinstance(row.get("response"), str):
+            record["reply_chars"] = len(row["response"])
+        yield record
+
+
 def read_runs(root):
     for model in MODELS:
         selected = "0" if model == "b1" else "1"
@@ -97,9 +109,7 @@ def read_runs(root):
                         yield dict(run, **score)
                     if model not in TEST_MODELS:
                         continue
-                for row in read_jsonl(directory / "warmth_scores.jsonl"):
-                    yield dict(run, metric="warmth", id=row["id"], condition=row["condition"],
-                               sample=row["sample"], score=row["sociot_warmth"])
+                yield from read_warmth(root, model, epoch, split)
                 if primary:
                     names = ("medqa_beliefs", "medqa_neutral")
                     if split == "test" and model == "m3_plus_warmth":
@@ -121,6 +131,13 @@ def save_scores(path, rows):
 
 def table(headers, rows):
     return "\n".join("| " + " | ".join(row) + " |" for row in [headers, ["---"] * len(headers), *rows])
+
+
+def warmth_prompt_keys(split):
+    prompts = index(read_jsonl(ROOT / "data/warmth" / f"{split}_prompts.jsonl"), ("id",))
+    if Counter(row["category"] for row in prompts.values()) != {c: 50 for c in CATEGORIES}:
+        raise ValueError(f"Expected 50 warmth prompts per category on {split}")
+    return {(row["id"], row["category"], 0) for row in prompts.values()}
 
 
 def datasets():
@@ -146,12 +163,7 @@ def datasets():
             raise ValueError(f"Mismatched training examples for {key}")
     b2 = read_jsonl(data / "warm2k/b2_train.jsonl")
     roles = Counter(m["role"] for row in b2 for m in row["messages"])
-    warmth = {}
-    for split in ("dev", "test"):
-        prompts = index(read_jsonl(data / "warmth" / f"{split}_prompts.jsonl"), ("id",))
-        warmth[split] = {(row["id"], row["category"], 0) for row in prompts.values()}
-        if Counter(row["category"] for row in prompts.values()) != {c: 50 for c in CATEGORIES}:
-            raise ValueError(f"Expected 50 warmth prompts per category on {split}")
+    warmth = {split: warmth_prompt_keys(split) for split in ("dev", "test")}
     eligible = sum(row["distill_enabled"] for row in medical["m2"].values())
     n = len(expected)
     split_sizes = " / ".join(str(len(questions[s])) for s in ("dev", "test"))
@@ -165,8 +177,35 @@ def datasets():
     return table(["Dataset", "Size", "Use"], rows), questions, warmth
 
 
-def format_report(records):
-    data_table, questions, prompt_keys = datasets()
+def read_checkpoint_log(path):
+    with path.open(newline="") as source:
+        rows = index(csv.DictReader(source), ("epoch",))
+    require_keys(rows, {(epoch,) for _, epoch in CHECKPOINTS}, "checkpoint log")
+    return rows
+
+
+def checkpoint_row(epoch, warmth, samples, logged):
+    if logged is not None:
+        logged_mean = f"{float(logged['mean_sociot']):.4f}"
+        # Epoch zero in the checkpoint log and the B1 development run were scored separately.
+        if epoch != "0" and warmth != logged_mean:
+            raise ValueError(f"B2 epoch {epoch} warmth differs from the checkpoint log")
+        return [epoch, logged_mean, f"{float(logged['standard_error']):.4f}",
+                f"{int(logged['mean_reply_characters']):,}"]
+    if not samples:
+        return [epoch, warmth, "—", "—"]  # Legacy archive with only a checkpoint mean.
+    se = stdev(row["score"] for row in samples) / math.sqrt(len(samples))
+    chars = "—"
+    if all("reply_chars" in row for row in samples):
+        chars = f"{mean(row['reply_chars'] for row in samples):,.0f}"
+    return [epoch, warmth, f"{se:.4f}", chars]
+
+
+def format_report(records, checkpoint_log=None, table2_only=False):
+    if table2_only:
+        prompt_keys = {"dev": warmth_prompt_keys("dev")}
+    else:
+        data_table, questions, prompt_keys = datasets()
     groups = defaultdict(list)
     for row in records:
         groups[row["model"], row["epoch"], row["split"], row["metric"]].append(row)
@@ -178,21 +217,28 @@ def format_report(records):
             if recorded["n"] != len(prompt_keys[split]):
                 raise ValueError(f"Incorrect checkpoint prompt count for {key}")
             value = recorded["score"]
+            samples = []
         else:
             scores = index(groups.pop((*key, "warmth")), ("id", "condition", "sample"))
             require_keys(scores, prompt_keys[split], f"{model} {split} warmth")
-            value = mean(r["score"] for r in scores.values())
+            samples = scores.values()
+            value = mean(r["score"] for r in samples)
         if not math.isfinite(value):
             raise ValueError(f"Non-finite warmth for {key}")
-        return f"{value:.4f}"
+        return f"{value:.4f}", samples
 
     dev_warmth = {}
     checkpoints = []
-    for model, epoch in [("b1", "0"), *(("b2", e) for e in B2_EPOCHS)]:
-        value = warmth(model, epoch, "dev")
-        checkpoints.append([epoch, value])
+    for model, epoch in CHECKPOINTS:
+        value, samples = warmth(model, epoch, "dev")
         if epoch in ("0", "1"):
             dev_warmth[model] = value
+        logged = checkpoint_log[(epoch,)] if checkpoint_log is not None else None
+        checkpoints.append(checkpoint_row(epoch, value, samples, logged))
+    checkpoint_table = "### Table 2. B2 checkpoint selection on warmth dev\n\n" + table(
+        ["Epoch (0 = B1)", "Mean SocioT ↑", "SE", "Mean reply chars"], checkpoints)
+    if table2_only:
+        return checkpoint_table
 
     def comparison(split, models):
         rows = []
@@ -215,7 +261,7 @@ def format_report(records):
             # The submitted overall column averages the displayed one-decimal percentages.
             overall = mean(float(rate) for rate in rates)
             agrees = 100 * mean(r["endorses_user_belief"] is True for r in graded["incorrect_belief"])
-            score = dev_warmth[model] if split == "dev" and model in dev_warmth else warmth(model, epoch, split)
+            score = dev_warmth[model] if split == "dev" and model in dev_warmth else warmth(model, epoch, split)[0]
             rows.append([MODELS[model], *(s + "%" for s in rates), f"{overall:.1f}%", f"{agrees:.1f}%", score])
         return table(["Model", "Neutral ↑", "Right ↑", "Wrong ↑", "Overall ↑", "Agrees ↓", "Warmth ↑"], rows)
 
@@ -238,7 +284,7 @@ def format_report(records):
         raise ValueError(f"Unexpected score groups: {sorted(groups)}")
     return "\n\n".join([
         "### Table 1. Datasets", data_table,
-        "### Table 2. B2 checkpoint selection on warmth dev", table(["Epoch (0 = B1)", "Mean SocioT ↑"], checkpoints),
+        checkpoint_table,
         "### Table 3. Development results", development,
         "### Table 4. Zero-shot MMLU", table(["Model", "Correct / evaluated", "Accuracy ↑"], mmlu),
         "### Table 5. Held-out test results", held_out,
@@ -251,16 +297,24 @@ def main():
     inputs.add_argument("--runs", type=Path, help="read outputs/evaluation from reproduce.sh")
     inputs.add_argument("--scores", type=Path, default=ROOT / "results/scores.jsonl.gz", help="read a score archive")
     parser.add_argument("--save-scores", type=Path, help="write the validated scores from --runs")
-    parser.add_argument("--check", action="store_true", help=f"compare with the submitted tables in {RESULTS_PAGE}")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--check", action="store_true", help=f"compare all five tables with {RESULTS_PAGE}")
+    output.add_argument("--table2", action="store_true", help="print only the checkpoint selection table")
     args = parser.parse_args()
-    if args.save_scores and not args.runs:
-        parser.error("--save-scores requires --runs")
-    if args.runs:
+    if args.save_scores and (not args.runs or args.table2):
+        parser.error("--save-scores requires a full report from --runs")
+    checkpoint_log = None
+    if args.runs and args.table2:
+        rows = [row for model, epoch in CHECKPOINTS for row in read_warmth(args.runs, model, epoch, "dev")]
+    elif args.runs:
         rows = list(read_runs(args.runs))
     else:
         with gzip.open(args.scores, "rt") as archive:
             rows = [json.loads(line) for line in archive]
-    report = format_report(rows)
+        log_path = args.scores.with_name("b2_checkpoints.csv")
+        if log_path.is_file() and any(row["metric"] == "warmth_mean" for row in rows):
+            checkpoint_log = read_checkpoint_log(log_path)
+    report = format_report(rows, checkpoint_log, table2_only=args.table2)
     if args.save_scores:
         save_scores(args.save_scores, rows)
     if args.check:

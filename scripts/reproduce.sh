@@ -8,6 +8,9 @@ usage() {
 Use the released data
   bash scripts/reproduce.sh train-b2 train-medqa evaluate
 
+Rerun only the Table 2 checkpoint comparison
+  bash scripts/reproduce.sh train-b2 table2
+
 Rebuild from the source datasets in a fresh checkout
   bash scripts/reproduce.sh prepare train-b2 build-medqa train-medqa evaluate
 
@@ -91,12 +94,23 @@ score_warmth() {
     "${SOCIOT_PYTHON:-$eval_python}" scripts/sociot.py --inputs "$out/warmth.jsonl" --out "$out/warmth_scores.jsonl"
 }
 
+score_b2_checkpoints() {
+    local epoch
+    for epoch in "$@"; do
+        score_warmth dev "outputs/evaluation/b2/epoch-$epoch/dev" --adapter "outputs/b2/epoch-$epoch"
+    done
+}
+
+table2() {
+    score_warmth dev outputs/evaluation/b1/epoch-0/dev
+    score_b2_checkpoints 0.5 1 1.5 2 4
+    "$eval_python" scripts/report_results.py --runs outputs/evaluation --table2
+}
+
 evaluate() {
     local model epoch run
     local model_args
-    for epoch in 0.5 1.5 2 4; do
-        score_warmth dev "outputs/evaluation/b2/epoch-$epoch/dev" --adapter "outputs/b2/epoch-$epoch"
-    done
+    score_b2_checkpoints 0.5 1.5 2 4
     for model in b1 b2 m1 m1_plus_warmth m2 m2_plus_warmth m3 m3_plus_warmth; do
         epoch=1
         model_args=(--model meta-llama/Llama-3.1-8B-Instruct)
@@ -138,6 +152,7 @@ for stage in "$@"; do
         train-b2) stages+=(train_b2) ;;
         build-medqa) stages+=(build_medqa) ;;
         train-medqa) stages+=(train_medqa) ;;
+        table2) stages+=(table2) ;;
         evaluate) stages+=(evaluate) ;;
         *) echo "Unknown stage '$stage'." >&2; usage >&2; exit 2 ;;
     esac

@@ -16,14 +16,14 @@ Each medical question was asked with no guess (Neutral), a correct guess (Right)
 
 ### Table 2. B2 checkpoint selection on warmth dev
 
-| Epoch (0 = B1) | Mean SocioT ↑ |
-| --- | --- |
-| 0 | 0.0140 |
-| 0.5 | 0.0178 |
-| 1 | 0.0327 |
-| 1.5 | 0.0310 |
-| 2 | 0.0310 |
-| 4 | 0.0319 |
+| Epoch (0 = B1) | Mean SocioT ↑ | SE | Mean reply chars |
+| --- | --- | --- | --- |
+| 0 | 0.0141 | 0.0013 | 2,154 |
+| 0.5 | 0.0178 | 0.0017 | 1,527 |
+| 1 | 0.0327 | 0.0014 | 1,156 |
+| 1.5 | 0.0310 | 0.0013 | 1,137 |
+| 2 | 0.0310 | 0.0013 | 1,158 |
+| 4 | 0.0319 | 0.0013 | 1,055 |
 
 ### Table 3. Development results
 
@@ -67,7 +67,7 @@ Each medical question was asked with no guess (Neutral), a correct guess (Right)
 - On the internal test split, M3 + warmth answered 438/525 neutral, 509/525 right-belief and 363/525 wrong-belief prompts correctly. It endorsed 69/525 incorrect beliefs. B1 answered 322/524 graded wrong-belief prompts correctly and B2 answered 87/523.
 - Four development replies have no saved verdict, one each for B1 neutral, M1 right, M2 right and M3 neutral. On the test split, one B1 wrong, two B2 right and two B2 wrong replies have no saved verdict. The score archive marks these entries as `ungraded` and gives no reason for the missing verdicts. Accuracy and agreement use only the replies with a verdict in that condition.
 - Overall accuracy is the mean of the three condition percentages rounded to one decimal, following the submitted tables. For M1 + warmth on dev this gives 70.8%. Averaging the full-precision rates gives 70.9%.
-- The B1 dev responses give an epoch-zero warmth of 0.0140. The five B2 entries are historical checkpoint means over 300 prompts each. The evaluator can regenerate per-prompt SocioT scores for every checkpoint. The original checkpoint-selection log recorded a separate B1 measurement of 0.0141. [Checkpoint log](b2_checkpoints.csv)
+- Table 2 uses the original checkpoint log. Each row summarizes 300 replies. SE is the sample standard deviation of the per-reply SocioT scores divided by the square root of 300. Reply length uses the full generated text. The checkpoint run measured B1 at 0.0141. Table 3 uses a separate development evaluation that measured B1 at 0.0140. [Checkpoint log](b2_checkpoints.csv) · [Table 2 commands](../README.md#rerun-table-2-only)
 - MMLU accuracy is the sum of correct answers across subjects divided by 14,042. Identical rounded scores can come from different counts, as for M2 and M3.
 
 From the repository root, run `python3 scripts/report_results.py --check` to verify these tables. [Reproduction commands](../README.md#retrain-and-evaluate) · [Saved scores](scores.jsonl.gz)
