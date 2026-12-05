@@ -138,7 +138,6 @@ def main():
     original_tokens = [ntok(e["messages"][1]["content"]) for e in m3]
     ratio = [len(a["messages"][1]["content"]) / max(1, len(b["messages"][1]["content"])) for a, b in zip(m1, m3)]
     b2_t = sum(ntok(m["content"]) for c in b2 for m in c["messages"] if m["role"] == "assistant")
-    sample = random.Random(cfg["seed"]).sample(list(zip(m3, m1)), min(100, len(m1)))
     lines = ["# M1 warm rewrites (B2 epoch-1, Ibrahim's warm prompt)", "",
              f"- pool: {len(pool)} questions; kept (all 3 rewrites pass): {len(kept)} = {len(m1)} examples",
              f"- failed rewrites by version: {dict(fails)}; ungraded: {dict(missing)}",
@@ -147,13 +146,9 @@ def main():
              f"- answer tokens: M1 {sum(warm_t)}, M3 {sum(original_tokens)}, B2/warm_2k {b2_t} ({len(b2)} conversations)",
              f"- rewrite/original length (chars): median {sorted(ratio)[len(ratio) // 2]:.2f}; "
              f"under 0.7: {sum(r < 0.7 for r in ratio)}",
-             f"- m1_plus_warmth_train: {len(m1)} M1 + {len(b2)} warm_2k conversations", "",
-             "## 100 random B1 / B2-rewrite pairs for the hand check", ""]
-    for a, b in sample:
-        lines += ["---", "", f"**{a['id']}** — {a['messages'][0]['content'][-160:]}", "",
-                  f"**B1:** {a['messages'][1]['content']}", "", f"**B2 rewrite:** {b['messages'][1]['content']}", ""]
+             f"- m1_plus_warmth_train: {len(m1)} M1 + {len(b2)} warm_2k conversations"]
     (out / "M1_STATS.md").write_text("\n".join(lines) + "\n")
-    print("\n".join(lines[:8]))
+    print("\n".join(lines))
 
 
 if __name__ == "__main__":

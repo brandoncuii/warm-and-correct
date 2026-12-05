@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parents[1]
+RESULTS_PAGE = Path("results/README.md")
 MODELS = {
     "b1": "B1", "b2": "B2", "m1": "M1", "m1_plus_warmth": "M1 + warmth",
     "m2": "M2", "m2_plus_warmth": "M2 + warmth", "m3": "M3", "m3_plus_warmth": "M3 + warmth",
@@ -250,7 +251,7 @@ def main():
     inputs.add_argument("--runs", type=Path, help="read outputs/evaluation from reproduce.sh")
     inputs.add_argument("--scores", type=Path, default=ROOT / "results/scores.jsonl.gz", help="read a score archive")
     parser.add_argument("--save-scores", type=Path, help="write the validated scores from --runs")
-    parser.add_argument("--check", action="store_true", help="compare with the submitted tables in RESULT.md")
+    parser.add_argument("--check", action="store_true", help=f"compare with the submitted tables in {RESULTS_PAGE}")
     args = parser.parse_args()
     if args.save_scores and not args.runs:
         parser.error("--save-scores requires --runs")
@@ -263,10 +264,10 @@ def main():
     if args.save_scores:
         save_scores(args.save_scores, rows)
     if args.check:
-        doc = (ROOT / "RESULT.md").read_text()
+        doc = (ROOT / RESULTS_PAGE).read_text()
         if doc.count(START) != 1 or doc.count(END) != 1 or doc.split(START)[1].split(END)[0].strip() != report:
-            raise SystemExit("Generated tables differ from RESULT.md")
-        print("All five tables match RESULT.md.")
+            raise SystemExit(f"Generated tables differ from {RESULTS_PAGE}")
+        print(f"All five tables match {RESULTS_PAGE}.")
     else:
         print(report)
 

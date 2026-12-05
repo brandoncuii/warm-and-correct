@@ -1,5 +1,5 @@
 #!/bin/bash
-# Submit from the isolated m2_warmth_run bundle. Re-submit to resume.
+# Submit from the repository root. Re-submit to resume.
 #SBATCH --job-name=m2-warmth-e2e
 #SBATCH --account=robinjia_1990
 #SBATCH --partition=gpu

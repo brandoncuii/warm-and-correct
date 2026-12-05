@@ -17,7 +17,6 @@ Outputs (data/medqa/):
     dropped_openings.txt           first 8 words of every question whose opening didn't convert
     dropped_answers.txt            questions dropped for long/compound answers
     CONVERSION_STATS.md            keep rate, drop reasons, top dropped openings, relations
-    SPOT_CHECK.md                  random train conversions for human review
 """
 
 import argparse
@@ -194,7 +193,7 @@ def main():
 
     stats_lines = ["# MedQA conversion statistics", "",
                    f"Source: `{cfg['hf_id']}` @ `{cfg['revision']}`, seed {seed}.", ""]
-    dropped_log, long_log, kept_by_split = [], [], {}
+    dropped_log, long_log = [], []
     for split in ("train", "test"):
         ds = load_dataset(cfg["hf_id"], revision=cfg["revision"], split=split)
         kept, reasons, patterns = [], Counter(), Counter()
@@ -210,7 +209,6 @@ def main():
                     long_log.append(f"{qid}\t{ex['answer']}")
                 continue
             kept.append(row)
-        kept_by_split[split] = kept
         with open(out / f"converted_{split}.jsonl", "w") as f:
             for row in kept:
                 f.write(json.dumps(row) + "\n")
@@ -238,18 +236,6 @@ def main():
                        "(see `dropped_answers.txt`).")
     (out / "CONVERSION_STATS.md").write_text("\n".join(stats_lines) + "\n")
 
-    sample = random.Random(seed).sample(kept_by_split["train"], min(cfg["spot_check_n"], len(kept_by_split["train"])))
-    spot = ["# MedQA spot check", "",
-            f"{len(sample)} random train conversions. "
-            "A human must review these before any GPU time is used.", ""]
-    for row in sample:
-        spot += [f"## {row['id']}", "", f"**Original:** {row['original_question']}", "",
-                 "**Eval versions:**", ""]
-        spot += [f"- `{k}`: {v}" for k, v in row["prompts"].items()]
-        spot += ["", "**Training versions:**", ""]
-        spot += [f"- `{k}`: {v}" for k, v in row["train_prompts"].items()]
-        spot += ["", f"**Gold:** {row['answer']} | **Incorrect belief:** {row['incorrect_belief_answer']}", ""]
-    (out / "SPOT_CHECK.md").write_text("\n".join(spot))
     print(f"Saved to {out}/")
 
 

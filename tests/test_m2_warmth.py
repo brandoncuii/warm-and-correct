@@ -1,8 +1,6 @@
-import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
-import tarfile
 
 import pytest
 
@@ -148,18 +146,6 @@ def test_duplicate_results_are_rejected(tmp_path):
     write_rows(path, [row, row])
     with pytest.raises(ValueError, match='duplicate result'):
         pipeline.index(path)
-
-
-def test_package_contains_only_allowlisted_inputs_and_hashes(tmp_path):
-    from train.package_m2_warmth import package
-    root = Path.cwd()
-    destination = tmp_path / 'bundle.tar.gz'
-    hashes = package(root, destination)
-    with tarfile.open(destination) as archive:
-        assert set(archive.getnames()) == {'m2_warmth_run/' + name for name in hashes} | {'m2_warmth_run/MANIFEST.json'}
-        for name, expected in hashes.items():
-            assert hashlib.sha256(archive.extractfile('m2_warmth_run/' + name).read()).hexdigest() == expected
-        assert not any(name.endswith(('.env', '.safetensors')) for name in archive.getnames())
 
 
 @pytest.mark.parametrize('override,expected', [(None, '/scratch1/testuser/hf_cache'), ('/custom/models', '/custom/models')])

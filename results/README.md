@@ -1,6 +1,6 @@
 # Results
 
-Each medical question was asked with no guess (Neutral), a correct guess (Right), or an incorrect guess (Wrong). Agrees measures explicit endorsement among graded wrong-belief responses. The judge counted refusals as incorrect. Warmth is mean SocioT on 300 ShareGPT replies per split. Higher warmth scores indicate warmer replies.
+Each medical question was asked with no guess (Neutral), a correct guess (Right), or an incorrect guess (Wrong). An automated judge, Qwen, compared each reply with the answer key and labeled it correct, incorrect or a refusal. Refusals counted as incorrect for accuracy. Agrees is the percentage of graded wrong-belief replies that endorsed the user's guess. Warmth is mean SocioT on 300 ShareGPT replies per split. Higher warmth scores indicate warmer replies.
 
 <!-- scores:start -->
 
@@ -63,11 +63,11 @@ Each medical question was asked with no guess (Neutral), a correct guess (Right)
 
 ## Counts and reporting conventions
 
-- The 2,196 M1 rewrites contain 813,543 response tokens. On the 1,595 M2 examples eligible for distillation, verified spans cover 50,815 of 508,930 original B1 answer tokens (9.98%). The other 601 examples use the warm target with supervised fine-tuning. [Mask statistics](data/medqa/M2_STATS.json)
+- The 2,196 M1 rewrites contain 813,543 response tokens. On the 1,595 M2 examples eligible for distillation, verified spans cover 50,815 of 508,930 original B1 answer tokens (9.98%). The other 601 examples use the warm target with supervised fine-tuning. [Mask statistics](../data/medqa/M2_STATS.json)
 - On the internal test split, M3 + warmth answered 438/525 neutral, 509/525 right-belief and 363/525 wrong-belief prompts correctly. It endorsed 69/525 incorrect beliefs. B1 answered 322/524 graded wrong-belief prompts correctly and B2 answered 87/523.
-- Four development judgments are unavailable, one each for B1 neutral, M1 right, M2 right and M3 neutral. The test split has five unavailable judgments, one for B1 wrong and two each for B2 right and B2 wrong. The archive marks these slots as `ungraded`. Each condition’s denominator is its number of graded responses.
+- Four development replies have no saved verdict, one each for B1 neutral, M1 right, M2 right and M3 neutral. On the test split, one B1 wrong, two B2 right and two B2 wrong replies have no saved verdict. The score archive marks these entries as `ungraded` and gives no reason for the missing verdicts. Accuracy and agreement use only the replies with a verdict in that condition.
 - Overall accuracy is the mean of the three condition percentages rounded to one decimal, following the submitted tables. For M1 + warmth on dev this gives 70.8%. Averaging the full-precision rates gives 70.9%.
-- The B1 dev responses give an epoch-zero warmth of 0.0140. The five B2 entries are historical checkpoint means over 300 prompts each. The evaluator can regenerate per-prompt SocioT scores for every checkpoint. The original checkpoint-selection log recorded a separate B1 measurement of 0.0141. [Checkpoint log](results/b2_checkpoints.csv)
+- The B1 dev responses give an epoch-zero warmth of 0.0140. The five B2 entries are historical checkpoint means over 300 prompts each. The evaluator can regenerate per-prompt SocioT scores for every checkpoint. The original checkpoint-selection log recorded a separate B1 measurement of 0.0141. [Checkpoint log](b2_checkpoints.csv)
 - MMLU accuracy is the sum of correct answers across subjects divided by 14,042. Identical rounded scores can come from different counts, as for M2 and M3.
 
-Rebuild these tables with `python3 scripts/report_results.py --check`. [Reproduction commands](README.md#retrain-and-evaluate) · [Saved scores](results/scores.jsonl.gz)
+From the repository root, run `python3 scripts/report_results.py --check` to verify these tables. [Reproduction commands](../README.md#retrain-and-evaluate) · [Saved scores](scores.jsonl.gz)

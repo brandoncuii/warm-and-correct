@@ -127,7 +127,7 @@ def summarize_checkpoint(out, epoch):
 
 def write_summary(out, measurements):
     atomic_json(out / "summary.json", {"model": "M2 + warmth", "split": "dev", "primary_epoch": 1,
-        "warmth_caveat": "Some ShareGPT prompts overlap across splits. See RESULT.md and scripts/data/check_warmth_overlap.py.",
+        "warmth_caveat": "Some ShareGPT prompts overlap across splits. See results/README.md and scripts/data/check_warmth_overlap.py.",
         "checkpoints": measurements})
     headers = ["epoch", "warmth", "warmth_se", "warmth_n", "neutral_accuracy", "right_belief_accuracy",
                "wrong_belief_accuracy", "endorsed_wrong_belief", "endorsement_n", "endorsement_missing",

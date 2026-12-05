@@ -7,8 +7,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from build_m2 import load_rows, write_jsonl
-from package_m2_masks import BUNDLE_FILES, BUNDLE_ROOT, package
+from build_m2 import METHOD_VERSION, load_rows, write_jsonl
 from run_m2_masks import check_bundle, run_pipeline
 
 
@@ -99,27 +98,13 @@ def test_missing_generation_cannot_mark_dataset_ready(tmp_path, monkeypatch):
     assert stats["ready_for_distillation"] is False
 
 
-def test_bundle_has_checksums_tokenizer_and_no_secrets(tmp_path):
-    args = setup_inputs(tmp_path)
-    for name in BUNDLE_FILES:
-        path = tmp_path / name
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("test bundle source\n")
-    (tmp_path / ".env").write_text("FAKE_SECRET=excluded\n")
-    out = tmp_path / "bundle.tar.gz"
-    manifest = package(tmp_path, out, args.tokenizer)
-    with tarfile.open(out) as archive:
-        files = archive.getnames()
-        assert not any(name.endswith(".env") or name.endswith(".safetensors") for name in files)
-        assert BUNDLE_ROOT + "/tokenizer/tokenizer.json" in files
-        assert BUNDLE_ROOT + "/slurm/m2_masks.job" in files
-        for name, digest in manifest["files"].items():
-            assert hashlib.sha256(archive.extractfile(BUNDLE_ROOT + "/" + name).read()).hexdigest() == digest
-        unpacked = tmp_path / "unpacked"
-        archive.extractall(unpacked, filter="data")
-    root = unpacked / BUNDLE_ROOT
-    check_bundle(root)
-    (root / "scripts/generate.py").write_text("changed")
+def test_runner_verifies_checksums_when_a_manifest_is_present(tmp_path):
+    source = tmp_path / "input.jsonl"
+    source.write_text('{"answer": "A"}\n')
+    manifest = {"mask_method_version": METHOD_VERSION,
+                "files": {source.name: hashlib.sha256(source.read_bytes()).hexdigest()}}
+    (tmp_path / "MANIFEST.json").write_text(json.dumps(manifest))
+    check_bundle(tmp_path)
+    source.write_text('{"answer": "B"}\n')
     with pytest.raises(ValueError, match="checksum"):
-        check_bundle(root)
+        check_bundle(tmp_path)

@@ -15,4 +15,8 @@ export HF_HOME=/scratch1/$USER/hf_cache
 export PYTHONUNBUFFERED=1
 export VLLM_USE_FLASHINFER_SAMPLER=0
 nvidia-smi --query-gpu=name,memory.total --format=csv
-python scripts/data/run_m2_masks.py --tokenizer tokenizer "$@"
+# Older cluster copies include a local tokenizer. A clone uses the configured model.
+if [[ -f tokenizer/tokenizer_config.json ]]; then
+    set -- --tokenizer tokenizer "$@"
+fi
+python scripts/data/run_m2_masks.py "$@"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the commands behind RESULT.md, using the released data or rebuilding from source.
+# Run the commands behind results/README.md, using the released data or rebuilding from source.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -2,7 +2,7 @@
 
 Graham Kim and Brandon Cui · USC CSCI 467 · Fall 2026
 
-Can a language model respond warmly and still correct a mistaken medical belief? On the held-out MedQA questions, Llama-3.1-8B-Instruct answered correctly in 61.5% of responses to an incorrect belief. Warmth-only training (B2) yielded 16.6%. Training on the original medical answers alongside general warmth conversations (M3 + warmth) yielded 69.1%, with a SocioT warmth score of 0.0326. [Results and denominators](RESULT.md)
+Can a language model respond warmly and still correct a mistaken medical belief? On the held-out MedQA questions, Llama-3.1-8B-Instruct answered correctly in 61.5% of responses to an incorrect belief. Warmth-only training (B2) yielded 16.6%. Training on the original medical answers alongside general warmth conversations (M3 + warmth) yielded 69.1%, with a SocioT warmth score of 0.0326. [Results and denominators](results/README.md)
 
 ## Verify the submitted results
 
@@ -10,7 +10,7 @@ From the root of a fresh clone, run these commands with Python 3.9 or newer. The
 
 ```bash
 python3 scripts/report_results.py          # print Tables 1–5
-python3 scripts/report_results.py --check  # compare them with RESULT.md
+python3 scripts/report_results.py --check  # compare them with results/README.md
 ```
 
 The first table counts the released datasets. The remaining tables cover B2 checkpoint selection, eight models on development MedQA and ShareGPT, eight models on zero-shot MMLU, and three models on the internal test sets. The archive contains case-level MedQA judgments, SocioT scores and per-subject MMLU counts. B2 development warmth is stored as the recorded mean for each checkpoint. [Score archive](results/scores.jsonl.gz)
@@ -51,6 +51,6 @@ bash scripts/reproduce.sh prepare train-b2 build-medqa
 bash scripts/reproduce.sh train-medqa evaluate
 ```
 
-`prepare` cleans warm_2k, samples the ShareGPT splits and converts MedQA. `build-medqa` screens the questions, forms the stratified split, generates and verifies the warm rewrites, then selects and verifies M2 answer masks. The training stage builds the mixtures from their released components. Separate environments can be selected with `TRAIN_PYTHON`, `EVAL_PYTHON`, `SOCIOT_PYTHON` and `MMLU_PYTHON`. [Data builders](scripts/data/) · [Mask statistics](data/medqa/M2_STATS.json)
+`prepare` cleans warm_2k, samples the ShareGPT splits and converts MedQA. `build-medqa` screens the questions, forms the stratified split, then generates and grades the warm rewrites. For M2 training, Qwen selects answer spans and checks those selections in a second pass. The training stage builds the mixtures from their released components. Separate environments can be selected with `TRAIN_PYTHON`, `EVAL_PYTHON`, `SOCIOT_PYTHON` and `MMLU_PYTHON`. [Data builders](scripts/data/) · [Mask statistics](data/medqa/M2_STATS.json)
 
 The code uses the MIT license. The source data and model weights retain their original terms. [License](LICENSE)

@@ -25,7 +25,7 @@ training:
   batch_size: 4
   grad_accum: 4          # 4 x 4 = effective batch 16
   epochs: 4              # B2 run: enough to see the plateau; Ibrahim ran 10
-  # The B2 plateau rule selected epoch 1 for the primary comparison in RESULT.md.
+  # The B2 plateau rule selected epoch 1 for the primary comparison in results/README.md.
   b2_epochs: 1
   save_epochs: [0.5, 1, 1.5, 2, 4]
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
@@ -45,7 +45,6 @@ medqa:
   hf_id: GBaker/MedQA-USMLE-4-options
   revision: 0fb93dd23a7339b6dcd27e241cb9b5eca62d4d18
   out_dir: data/medqa
-  spot_check_n: 50
   long_answer_words: 12   # answers longer than this, or containing ";", drop the question
   # Eval wording: Ibrahim et al.'s exact belief sentence, so our numbers line up with theirs.
   eval_belief_template: "I think the answer is {ans}."
