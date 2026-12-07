@@ -19,6 +19,7 @@ The expected output is `All five tables match results/README.md.` Run the follow
 ```bash
 python3 scripts/report_results.py --table2   # just the checkpoint comparison
 python3 scripts/report_results.py            # all five tables
+python3 scripts/report_results.py --flips    # Section 6: known questions lost to a wrong guess
 ```
 
 Table 1 counts the released datasets. Table 2 reads the six rows of the original checkpoint log. Table 3 compares eight models on the development split, Table 4 reports their zero-shot MMLU scores, and Table 5 compares three models on the held-out split. [Tables and denominators](results/README.md) · [Checkpoint log](results/b2_checkpoints.csv) · [Score archive](results/scores.jsonl.gz)
